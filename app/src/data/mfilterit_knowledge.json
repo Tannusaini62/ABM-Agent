@@ -1,0 +1,690 @@
+{
+  "updated_at": "2026-10-12T00:36:00.000Z",
+  "knowledge_version": "v2.0-official-18",
+  "homepage": "https://www.mfilterit.com/",
+  "trust_pillars": [
+    {
+      "name": "Media Trust",
+      "description": "Validation and optimization of digital ad traffic, media transparency, and commerce measurement.",
+      "product_count": 13
+    },
+    {
+      "name": "Brand Trust",
+      "description": "Enterprise brand protection, intellectual property defense, and counterfeit detection.",
+      "product_count": 2
+    },
+    {
+      "name": "Financial Trust",
+      "description": "Scam monitoring, merchant risk screening, transaction laundering, and mule account detection.",
+      "product_count": 3
+    }
+  ],
+  "products": [
+    {
+      "id": 1,
+      "product_id": "full_funnel_ad_traffic_validation",
+      "product_name": "Full Funnel Ad Traffic Validation",
+      "solution_title": "Ad Traffic Validation — Full Funnel Ad Traffic Validation",
+      "trust_pillar": "Media Trust",
+      "url": "https://www.mfilterit.com/full-funnel-ad-traffic-validation",
+      "description": "Comprehensive full-funnel ad traffic validation and fraud prevention from impression to post-install/conversion, eliminating ad waste across all digital touchpoints.",
+      "capabilities": [
+        "Full-funnel impression and click verification",
+        "Sophisticated Invalid Traffic (SIVT) & GIVT detection",
+        "Post-conversion event validation",
+        "Cross-channel media supply chain auditing",
+        "Deterministic bot and emulator filtering"
+      ],
+      "use_cases": [
+        "Eliminating cross-channel media budget leakage",
+        "Auditing programmatic supply path efficiency",
+        "Validating conversion attribution integrity"
+      ],
+      "target_industries": ["BFSI", "FinTech", "E-commerce", "Gaming", "Travel", "Telecom"],
+      "target_roles": ["Chief Marketing Officer", "Head of Growth", "VP Performance Marketing", "Media Director"],
+      "pain_points": [
+        "Unseen bot traffic draining 15-25% of media investments",
+        "Mismatched attribution reporting between MMPs and ad networks",
+        "Inability to audit click-to-conversion integrity in real time"
+      ],
+      "value_propositions": [
+        "Eliminate up to 25% wasteful digital ad spend across programmatic and direct media",
+        "Restore attribution accuracy for genuine human conversions",
+        "MRC-accredited methodology ensuring pristine media transparency"
+      ],
+      "proof_points": [
+        "Over $500M+ ad spend verified globally",
+        "MRC accredited methodology for Invalid Traffic detection"
+      ]
+    },
+    {
+      "id": 2,
+      "product_id": "branding_campaign_validation",
+      "product_name": "Branding Campaign Validation",
+      "solution_title": "Ad Traffic Validation — Branding Campaign Validation",
+      "trust_pillar": "Media Trust",
+      "url": "https://www.mfilterit.com/ad-traffic-validation-for-branding-campaigns",
+      "description": "Verification and fraud mitigation for top-of-funnel branding and awareness campaigns, ensuring true human viewability and authentic audience reach.",
+      "capabilities": [
+        "Audience authenticity verification",
+        "Ad viewability auditing (IAB/MRC compliant)",
+        "Domain spoofing and hidden iframe detection",
+        "Geo-compliance and audience demographic validation",
+        "Video completion rate (VCR) fraud mitigation"
+      ],
+      "use_cases": [
+        "Brand awareness campaign auditing",
+        "CTV and OTT branding validation",
+        "High-budget video ad campaign protection"
+      ],
+      "target_industries": ["FMCG", "Automotive", "Consumer Tech", "Luxury Brands", "Enterprise"],
+      "target_roles": ["Brand Director", "Chief Marketing Officer", "Global Media Lead", "VP Brand Strategy"],
+      "pain_points": [
+        "Ghost impressions and background video rendering inflating awareness metrics",
+        "Mismatched geographic delivery targeting unintended countries",
+        "Domain masking disguising low-quality ad farms as premium publishers"
+      ],
+      "value_propositions": [
+        "Ensure 100% genuine human reach for top-of-funnel investments",
+        "Verify viewability and audience geo-compliance in real time",
+        "Protect brand equity from fabricated publisher metrics"
+      ],
+      "proof_points": [
+        "Trusted by global FMCG and automotive conglomerates",
+        "Granular transparency on publisher-level placement delivery"
+      ]
+    },
+    {
+      "id": 3,
+      "product_id": "web_traffic_validation",
+      "product_name": "Web Traffic Validation",
+      "solution_title": "Ad Traffic Validation — Web Traffic Validation",
+      "trust_pillar": "Media Trust",
+      "url": "https://www.mfilterit.com/web-traffic-validation-performance-campaigns",
+      "description": "Website traffic validation for performance marketing campaigns, eliminating headless browsers, click spam, and bot visitors to protect lead generation and e-commerce checkouts.",
+      "capabilities": [
+        "Real-time JavaScript tag behavioral fingerprinting",
+        "Headless browser and bot cluster identification",
+        "Form-fill spam and fake lead mitigation",
+        "Referrer spoofing and proxy/VPN filtering",
+        "Session duration and interaction telemetry"
+      ],
+      "use_cases": [
+        "Protecting high-intent landing pages and sign-up funnels",
+        "Filtering bot submissions in lead generation campaigns",
+        "Securing web checkout funnels from automated traffic"
+      ],
+      "target_industries": ["BFSI", "EdTech", "SaaS", "Real Estate", "Healthcare", "E-commerce"],
+      "target_roles": ["Head of Performance Marketing", "VP Digital Acquisition", "Demand Generation Director"],
+      "pain_points": [
+        "Sales teams inundated with garbage/fake leads from bot form fills",
+        "Skewed web analytics showing inflated bounce rates and fake visits",
+        "Pay-per-click budget depletion from automated web crawlers"
+      ],
+      "value_propositions": [
+        "Clean pipeline by eliminating fake leads before they reach CRM",
+        "Lower effective Cost Per Acquisition (CPA) on web traffic",
+        "Defend search and display landing pages against competitor and bot click fraud"
+      ],
+      "proof_points": [
+        "Over 99.2% accuracy in identifying non-human web sessions",
+        "Seamless lightweight JS tag integration"
+      ]
+    },
+    {
+      "id": 4,
+      "product_id": "meta_ad_fraud_detection",
+      "product_name": "Meta Ad Fraud Detection",
+      "solution_title": "Ad Traffic Validation — Meta Ad Fraud Detection",
+      "trust_pillar": "Media Trust",
+      "url": "https://www.mfilterit.com/meta-ads-fraud-detection",
+      "description": "Specialized fraud detection and click validation for Meta ad campaigns (Facebook, Instagram, Audience Network), identifying click farms and bot engagement.",
+      "capabilities": [
+        "Meta Audience Network traffic quality auditing",
+        "Click-to-install time (CTIT) anomaly detection for Meta ads",
+        "Click farm identification across Facebook and Instagram placements",
+        "Automated placement exclusion recommendations",
+        "Signal feedback to refine Meta Advantage+ targeting"
+      ],
+      "use_cases": [
+        "Auditing Facebook/Instagram lead gen campaigns",
+        "Optimizing Meta Advantage+ Shopping budgets",
+        "Filtering bot engagement from Meta Audience Network"
+      ],
+      "target_industries": ["D2C Brands", "E-commerce", "App Developers", "FinTech", "Gaming"],
+      "target_roles": ["Meta Ads Specialist", "Paid Social Director", "Head of Growth", "Performance Marketing Manager"],
+      "pain_points": [
+        "High outbound click counts on Meta without matching landing page sessions",
+        "Low quality/fake profile engagement on Facebook lead forms",
+        "Audience Network delivering cheap, invalid impressions that fail to convert"
+      ],
+      "value_propositions": [
+        "Recover up to 20% of Meta ad budget wasted on non-converting audience placements",
+        "Train Meta AI algorithms on verified human conversions only",
+        "Prevent click-farm draining of paid social budgets"
+      ],
+      "proof_points": [
+        "Proven enhancement of ROAS across high-scale D2C and app advertisers",
+        "Direct evidence reports for placement exclusion and refund claims"
+      ]
+    },
+    {
+      "id": 5,
+      "product_id": "google_ad_fraud_detection",
+      "product_name": "Google Ad Fraud Detection",
+      "solution_title": "Ad Traffic Validation — Google Ad Fraud Detection",
+      "trust_pillar": "Media Trust",
+      "url": "https://www.mfilterit.com/google-search-click-fraud-detection",
+      "description": "Google Search, Display, and Video click fraud detection, invalid click filtering, and click fraud evidence packaging for Google Ads credit requests.",
+      "capabilities": [
+        "Competitor click fraud identification on high-CPC search terms",
+        "Google Display Network (GDN) site quality and MFA (Made-for-Advertising) auditing",
+        "Automated IP exclusion and placement blocklisting",
+        "Forensic evidence reports for Google Ads invalid click dispute credits",
+        "Keyword arbitrage and click hijack monitoring"
+      ],
+      "use_cases": [
+        "Defending high-CPC Search keywords (BFSI, Legal, SaaS)",
+        "Auditing Google Display Network placement lists",
+        "Submitting formal invalid click credit claims to Google"
+      ],
+      "target_industries": ["BFSI", "Insurance", "SaaS", "Legal", "Travel", "FinTech"],
+      "target_roles": ["Paid Search / SEM Manager", "Performance Marketing Lead", "VP Digital Marketing"],
+      "pain_points": [
+        "Competitors and scraping bots exhausting daily Search ad budgets by noon",
+        "Low-quality GDN placements consuming display spend with zero intent",
+        "Complex and manual dispute process with ad networks"
+      ],
+      "value_propositions": [
+        "Automated real-time IP and placement exclusion",
+        "Documented evidence packages securing Google credit reimbursements",
+        "Preserve high-intent Search budgets for genuine buyers"
+      ],
+      "proof_points": [
+        "Substantial credit recoveries achieved for enterprise search spenders",
+        "Near zero latency in blocklist synchronization"
+      ]
+    },
+    {
+      "id": 6,
+      "product_id": "pmax_ad_fraud_detection",
+      "product_name": "Performance Max Ad Fraud Detection",
+      "solution_title": "Ad Traffic Validation — Performance Max Ad Fraud Detection",
+      "trust_pillar": "Media Trust",
+      "url": "https://www.mfilterit.com/pmax-ad-fraud-detection",
+      "description": "Specialized fraud detection for Google Performance Max (PMax) campaigns, uncovering black-box delivery anomalies, spam leads, and low-quality multi-channel ad delivery.",
+      "capabilities": [
+        "PMax multi-channel placement visibility (Search, YouTube, Display, Discover, Maps)",
+        "Spam lead submission filtration",
+        "Asset group performance forensics",
+        "Exclusion list generation for fraudulent URLs and apps",
+        "Value-based bidding signal sanitization"
+      ],
+      "use_cases": [
+        "Optimizing black-box Google PMax campaigns",
+        "Eliminating spam leads in PMax lead generation campaigns",
+        "Preventing PMax cannibalization of brand Search"
+      ],
+      "target_industries": ["E-commerce", "D2C", "Education", "Real Estate", "Financial Services"],
+      "target_roles": ["Performance Marketing Director", "Growth Marketing Lead", "PPC Strategist"],
+      "pain_points": [
+        "Zero transparency into which PMax channels and websites spend is going to",
+        "High surge in spam leads after switching to PMax automation",
+        "PMax smart bidding optimizing towards bot conversions"
+      ],
+      "value_propositions": [
+        "Bring forensic transparency to Google's black-box PMax ecosystem",
+        "Filter out fake conversions so smart bidding optimizes on real buyers",
+        "Boost ROAS by pruning rogue YouTube and Display placements inside PMax"
+      ],
+      "proof_points": [
+        "Successfully uncovered hidden spam traffic in over 85% of audited PMax accounts",
+        "Continuous placement intelligence database"
+      ]
+    },
+    {
+      "id": 7,
+      "product_id": "mobile_ad_fraud_detection",
+      "product_name": "Mobile Ad Fraud Detection & Prevention",
+      "solution_title": "Ad Traffic Validation — Mobile Ad Fraud Detection & Prevention",
+      "trust_pillar": "Media Trust",
+      "url": "https://www.mfilterit.com/app-fraud-detection",
+      "description": "Mobile app install and event fraud mitigation, defending mobile acquisition budgets against SDK spoofing, device farms, click injection, and attribution theft.",
+      "capabilities": [
+        "SDK spoofing and fake install detection",
+        "Click injection and click flooding mitigation",
+        "Device farm and emulator cluster identification",
+        "Post-install event (in-app purchase, registration) validation",
+        "Independent MMP (AppsFlyer, Adjust, Singular) validation layer"
+      ],
+      "use_cases": [
+        "Protecting high-volume app user acquisition campaigns",
+        "Auditing non-organic app installs across ad networks",
+        "Validating downstream in-app engagement and retention"
+      ],
+      "target_industries": ["Gaming", "FinTech", "Food Delivery", "Ride Hailing", "E-commerce Apps", "Entertainment"],
+      "target_roles": ["VP App Growth", "Mobile Marketing Lead", "User Acquisition Manager", "Head of Product Marketing"],
+      "pain_points": [
+        "Paying high CPIs for installs that never open the app or uninstall immediately",
+        "Device farms replaying synthetic events to trigger CPA payouts",
+        "Attribution hijacking stealing organic install credit for ad networks"
+      ],
+      "value_propositions": [
+        "Stop paying ad networks for fraudulent app installs and spoofed SDK calls",
+        "Ensure user acquisition budgets drive real, retaining active users",
+        "Unbiased second-opinion verification reconciling MMP discrepancies"
+      ],
+      "proof_points": [
+        "Over 1 Billion app installs audited across global mobile apps",
+        "Real-time integration with top Mobile Measurement Partners (MMPs)"
+      ]
+    },
+    {
+      "id": 8,
+      "product_id": "affiliate_fraud_detection",
+      "product_name": "Affiliate Fraud Detection & Monitoring",
+      "solution_title": "Ad Traffic Validation — Affiliate Fraud Detection & Monitoring",
+      "trust_pillar": "Media Trust",
+      "url": "https://www.mfilterit.com/affiliate-fraud-detection-monitoring",
+      "description": "Continuous monitoring and forensics across affiliate partner networks, uncovering cookie stuffing, forced clicks, brand bidding violations, and unauthorized sub-affiliates.",
+      "capabilities": [
+        "Cookie stuffing and cookie dropping detection",
+        "Unauthorized brand keyword bidding by affiliates",
+        "Sub-affiliate transparency and redirection hop tracing",
+        "Ad stacking and invisible pixel monitoring",
+        "Automated compliance violation evidence recording"
+      ],
+      "use_cases": [
+        "Auditing performance affiliate and influencer networks",
+        "Enforcing affiliate terms and conditions",
+        "Withholding payouts for fraudulent partner conversions"
+      ],
+      "target_industries": ["Retail & E-commerce", "Travel & Hospitality", "FinTech", "SaaS", "Telecommunications"],
+      "target_roles": ["Head of Affiliate Marketing", "Partnership Director", "Performance Marketing Head"],
+      "pain_points": [
+        "Affiliates bidding on trademark terms and stealing direct organic customer sales",
+        "Cookie stuffing browser extensions claiming last-touch attribution improperly",
+        "Lack of visibility into obscure sub-affiliate traffic sources"
+      ],
+      "value_propositions": [
+        "Save 15-30% in unearned affiliate commissions and fraudulent payouts",
+        "Enforce strict brand and bidding compliance across global affiliate rosters",
+        "Provide ironclad forensic proof for affiliate contract enforcement"
+      ],
+      "proof_points": [
+        "Active monitoring across thousands of affiliate networks worldwide",
+        "Substantial commission savings demonstrated within 30 days of deployment"
+      ]
+    },
+    {
+      "id": 9,
+      "product_id": "direct_carrier_billing_fraud",
+      "product_name": "Direct Carrier Billing Fraud Prevention",
+      "solution_title": "Ad Traffic Validation — Direct Carrier Billing Fraud Prevention",
+      "trust_pillar": "Media Trust",
+      "url": "https://www.mfilterit.com/direct-carrier-billing-fraud-detection",
+      "description": "Direct Carrier Billing (DCB) fraud protection, preventing auto-subscriptions, iFrame injection, malware redirects, and regulatory compliance fines for telcos and content aggregators.",
+      "capabilities": [
+        "Auto-subscription and silent clickjacking detection",
+        "Malicious JavaScript redirect detection",
+        "OTP interception and header enrichment simulation",
+        "Landing page compliance and disclosure monitoring",
+        "Telco regulatory compliance enforcement"
+      ],
+      "use_cases": [
+        "Protecting telco billing channels and mobile subscribers",
+        "Auditing digital content providers and aggregators",
+        "Preventing customer complaints and regulatory carrier fines"
+      ],
+      "target_industries": ["Telecommunications", "Mobile Content Providers", "OTT Streaming", "Value Added Services (VAS)"],
+      "target_roles": ["Head of Telco Partnerships", "VAS Product Head", "Carrier Billing Risk Officer"],
+      "pain_points": [
+        "Subscribers charged for subscriptions they never knowingly consented to",
+        "Regulatory sanctions and carrier billing suspension risks",
+        "High dispute and chargeback volumes destroying operator relationships"
+      ],
+      "value_propositions": [
+        "Prevent unauthorized carrier charges with pre-click and landing-page validation",
+        "Ensure 100% compliance with mobile operator and government regulations",
+        "Protect telecom operator brand reputation and customer satisfaction"
+      ],
+      "proof_points": [
+        "Deployed across tier-1 telecom operators across MENA, SEA, and India",
+        "Dramatic reduction in consumer billing complaints"
+      ]
+    },
+    {
+      "id": 10,
+      "product_id": "brand_safety_placement_monitoring",
+      "product_name": "Brand Safety and Ad Placement Monitoring",
+      "solution_title": "Brand Safety & Suitability Monitoring — Brand Safety and Ad Placement Monitoring",
+      "trust_pillar": "Media Trust",
+      "url": "https://www.mfilterit.com/brand-safety-solution",
+      "description": "Contextual placement monitoring and brand suitability enforcement ensuring programmatic ads do not appear beside hate speech, violence, piracy, or inappropriate content.",
+      "capabilities": [
+        "GARM (Global Alliance for Responsible Media) 12-category suitability taxonomy",
+        "Multi-language natural language contextual analysis",
+        "Domain, video, and app placement monitoring",
+        "Real-time brand safety risk scoring and alerting",
+        "Custom brand sensitivity and blacklist/whitelist enforcement"
+      ],
+      "use_cases": [
+        "Reputation management in programmatic ad buying",
+        "Global multi-region brand suitability governance",
+        "Contextual ad placement verification on news, video, and social channels"
+      ],
+      "target_industries": ["FMCG", "Automotive", "Banking & Finance", "Healthcare", "Consumer Electronics"],
+      "target_roles": ["Chief Marketing Officer", "VP Brand Strategy", "Media Planning Director", "Head of Corporate Communications"],
+      "pain_points": [
+        "Brand ads appearing alongside toxic political rhetoric, war, or adult content",
+        "Public PR crises resulting from automated programmatic ad misplacements",
+        "Overly blunt keyword blocks killing scale on legitimate news sites"
+      ],
+      "value_propositions": [
+        "Safeguard enterprise reputation with nuanced contextual suitability analysis",
+        "Full compliance with international GARM brand safety frameworks",
+        "Granular control over where brand equity is displayed"
+      ],
+      "proof_points": [
+        "Partnerships with global media holding companies and enterprise brands",
+        "Continuous multi-lingual semantic classification across 40+ languages"
+      ]
+    },
+    {
+      "id": 11,
+      "product_id": "digital_commerce_intelligence",
+      "product_name": "Digital Commerce Intelligence",
+      "solution_title": "Measurement — Digital Commerce Intelligence",
+      "trust_pillar": "Media Trust",
+      "url": "https://www.mfilterit.com/ecommerce-intelligence-solution",
+      "description": "Comprehensive e-commerce analytics and digital shelf measurement tracking Share of Voice (SOV), price fluctuations, stock availability, and ratings across major marketplaces.",
+      "capabilities": [
+        "Digital shelf share of voice (SOV) and search rank tracking",
+        "Real-time Out-of-Stock (OOS) monitoring and alerts",
+        "Competitive price and promotion intelligence",
+        "Product detail page (PDP) content and compliance auditing",
+        "Customer sentiment and review intelligence analytics"
+      ],
+      "use_cases": [
+        "Tracking digital shelf presence on Amazon, Flipkart, Walmart, etc.",
+        "Minimizing revenue loss from out-of-stock SKUs during ad campaigns",
+        "Benchmarking competitor pricing and promotional calendar"
+      ],
+      "target_industries": ["FMCG", "Consumer Packaged Goods (CPG)", "Electronics", "Beauty & Personal Care", "Fashion"],
+      "target_roles": ["Head of E-commerce", "E-commerce Category Manager", "Digital Shelf Specialist", "Chief Commercial Officer"],
+      "pain_points": [
+        "Running sponsored ads on items that are out of stock, wasting budget",
+        "Losing top search placements on key commercial marketplace keywords",
+        "Lack of visibility into real-time competitor pricing maneuvers"
+      ],
+      "value_propositions": [
+        "Maximize e-commerce marketplace sales by linking media spend to live stock availability",
+        "Gain instant competitive market share insights across 100+ platforms",
+        "Optimize product listing visibility and ratings to drive conversion"
+      ],
+      "proof_points": [
+        "Monitors millions of SKUs daily across Amazon, Walmart, Shopee, and Flipkart",
+        "Trusted by Fortune 500 consumer brands globally"
+      ]
+    },
+    {
+      "id": 12,
+      "product_id": "ai_powered_ecommerce_ad_management",
+      "product_name": "AI-Powered Ecommerce Ad Management",
+      "solution_title": "Agentic AI — AI-Powered Ecommerce Ad Management",
+      "trust_pillar": "Media Trust",
+      "url": "https://www.mfilterit.com/agentic-ai-marketing-platform-ecommerce",
+      "description": "Agentic AI marketing platform automating e-commerce marketplace ads (Amazon Ads, Walmart Connect, Flipkart Ads), dynamically optimizing keyword bids and budget allocation.",
+      "capabilities": [
+        "Autonomous keyword harvesting and negative keyword addition",
+        "Dynamic algorithmic bid adjustments based on sales velocity and margin",
+        "Inventory-linked campaign pacing (auto-pause on low stock)",
+        "Dayparting and hourly bid optimization",
+        "Cross-marketplace unified performance dashboard"
+      ],
+      "use_cases": [
+        "Scaling retail media investments efficiently on Amazon and Flipkart",
+        "Automating keyword bid changes across thousands of SKUs",
+        "Protecting advertising margins with automated profitability controls"
+      ],
+      "target_industries": ["D2C Brands", "Enterprise FMCG", "Consumer Electronics", "Apparel", "Home Goods"],
+      "target_roles": ["Retail Media Director", "Head of E-commerce Growth", "Marketplace Ads Lead"],
+      "pain_points": [
+        "Manual bid adjustments cannot keep up with marketplace auction volatility",
+        "Wasting retail media budget bidding on out-of-stock or low-margin items",
+        "Inefficient ACOS/TACOS eating into e-commerce net profitability"
+      ],
+      "value_propositions": [
+        "Improve retail media ROAS by 25-40% via autonomous agentic bidding",
+        "Synchronize ad spend with real-time inventory and SKU gross margins",
+        "Scale advertising operations without expanding manual headcount"
+      ],
+      "proof_points": [
+        "Agentic AI decision loop processing real-time marketplace signals 24/7",
+        "Proven reduction in ACOS across leading retail media advertisers"
+      ]
+    },
+    {
+      "id": 13,
+      "product_id": "mpulse_agentic_ai",
+      "product_name": "mPulse by mFilterIt",
+      "solution_title": "Agentic AI — mPulse by mFilterIt",
+      "trust_pillar": "Media Trust",
+      "url": "https://www.mfilterit.com/agentic-ai-marketing-platform-branding-campaigns",
+      "description": "Agentic AI platform for branding campaigns, delivering real-time creative resonance analysis, attention metrics, and continuous programmatic campaign optimization.",
+      "capabilities": [
+        "Creative resonance and attention metric scoring",
+        "Multi-modal video, audio, and visual ad asset evaluation",
+        "Autonomous media budget re-allocation towards high-resonance segments",
+        "Predictive brand lift modeling",
+        "Cross-platform campaign orchestration intelligence"
+      ],
+      "use_cases": [
+        "Maximizing brand lift and recall on high-value digital campaigns",
+        "Real-time creative fatigue detection and rotation",
+        "Agentic optimization of programmatic video and CTV campaigns"
+      ],
+      "target_industries": ["Automotive", "Telecom", "BFSI", "FMCG", "Entertainment & Media"],
+      "target_roles": ["Chief Marketing Officer", "VP Global Brand", "Head of Media Innovation"],
+      "pain_points": [
+        "Branding campaigns judged solely on lagging brand lift surveys months later",
+        "Creative fatigue reducing ad effectiveness without marketer visibility",
+        "Disjointed campaign management across disparate media buying channels"
+      ],
+      "value_propositions": [
+        "Empower branding campaigns with real-time AI decision-making and creative telemetry",
+        "Maximize brand recall while eliminating low-attention programmatic placements",
+        "Continuous closed-loop optimization linking creative strength to media delivery"
+      ],
+      "proof_points": [
+        "Next-generation agentic AI framework tailored for enterprise branding",
+        "Deep multi-modal creative and semantic analytics"
+      ]
+    },
+    {
+      "id": 14,
+      "product_id": "brand_protection_solutions",
+      "product_name": "Brand Protection",
+      "solution_title": "Brand Protection — Brand Protection",
+      "trust_pillar": "Brand Trust",
+      "url": "https://www.mfilterit.com/brand-protection-solutions",
+      "description": "Holistic brand protection defending enterprise intellectual property against unauthorized domain registrations, rogue mobile apps, trademark infringement, and logo misuse.",
+      "capabilities": [
+        "Lookalike domain and typo-squatting detection",
+        "Rogue and malicious mobile app identification across official and 3rd-party stores",
+        "Social media impersonation and verified handle spoofing detection",
+        "Trademark and copyright abuse monitoring across the open web",
+        "End-to-end legal takedown workflows and registrar escalation"
+      ],
+      "use_cases": [
+        "Defending global trademarks across the web and app ecosystem",
+        "Shutting down phishing domains before they harvest customer credentials",
+        "Takedown of fake social media customer support handles"
+      ],
+      "target_industries": ["BFSI", "FinTech", "Healthcare", "Government", "Global Consumer Brands"],
+      "target_roles": ["Chief Legal Officer", "CISO", "Head of Brand Protection", "IP Counsel"],
+      "pain_points": [
+        "Fake customer care handles scamming customers on social media",
+        "Fraudulent domains impersonating enterprise login portals",
+        "Proliferation of unauthorized APKs and malicious apps spoofing official apps"
+      ],
+      "value_propositions": [
+        "Preserve customer trust and brand credibility with 24/7 web-wide monitoring",
+        "Rapid legal and technical takedown of infringing assets with 98%+ success rate",
+        "Comprehensive dashboard of intellectual property exposures"
+      ],
+      "proof_points": [
+        "Thousands of successful domain and app takedowns executed globally",
+        "Recognized leader in digital brand infringement defense"
+      ]
+    },
+    {
+      "id": 15,
+      "product_id": "counterfeit_detection",
+      "product_name": "AI-Powered Counterfeit Detection",
+      "solution_title": "Counterfeit Detection — AI-Powered Counterfeit Detection",
+      "trust_pillar": "Brand Trust",
+      "url": "https://www.mfilterit.com/counterfeit-detection",
+      "description": "AI computer vision-driven counterfeit detection scanning global marketplaces, social commerce channels, and websites to uncover fake goods, unauthorized sellers, and grey-market arbitrage.",
+      "capabilities": [
+        "Computer vision image similarity and packaging anomaly detection",
+        "Automated marketplace crawler across Amazon, eBay, AliExpress, Shopee, etc.",
+        "Grey-market seller identification and serial number tracking",
+        "Automated notice-and-takedown generation and tracking",
+        "Social commerce (Instagram, TikTok, WhatsApp) counterfeit channel discovery"
+      ],
+      "use_cases": [
+        "Protecting luxury, fashion, cosmetics, and electronics brands from fake replicas",
+        "Enforcing authorized distributor exclusivity in regional markets",
+        "Cleaning up marketplace listings before major shopping festivals"
+      ],
+      "target_industries": ["Luxury Goods", "Apparel & Fashion", "Consumer Electronics", "Cosmetics & Pharma", "Automotive Parts"],
+      "target_roles": ["Head of Anti-Counterfeiting", "VP Brand Protection", "Chief Legal Officer", "E-commerce Director"],
+      "pain_points": [
+        "Cheap fake knockoffs eroding customer trust and product safety",
+        "Authorized distributor margin collapse due to rogue grey-market imports",
+        "Manual marketplace takedown reporting is too slow and easily bypassed"
+      ],
+      "value_propositions": [
+        "Automate anti-counterfeit operations with computer-vision precision",
+        "Reclaim tens of millions in diverted revenue back to authentic sales channels",
+        "Maintain pristine brand equity and protect consumers from counterfeit hazards"
+      ],
+      "proof_points": [
+        "Over 100+ global marketplaces crawled continuously",
+        "Over 500,000+ counterfeit listings eliminated for partner brands"
+      ]
+    },
+    {
+      "id": 16,
+      "product_id": "scam_plus_plus",
+      "product_name": "Scam++",
+      "solution_title": "Digital Scam Monitoring & Detection — Scam++",
+      "trust_pillar": "Financial Trust",
+      "url": "https://www.mfilterit.com/digital-scam-monitoring-detection",
+      "description": "Scam++ digital scam intelligence engine actively identifying fraudulent campaigns, deceptive job offers, fake lottery/investment schemes, and phishing networks targeting consumers.",
+      "capabilities": [
+        "Proactive multi-channel scam intelligence across WhatsApp, Telegram, SMS, and Web",
+        "Deep semantic analysis identifying financial scam narratives",
+        "Fake recruitment and investment scheme tracking",
+        "Malicious APK and sideloaded app discovery",
+        "Automated reporting to law enforcement, telcos, and hosting providers"
+      ],
+      "use_cases": [
+        "Protecting banking and fintech customers from social engineering scams",
+        "Defending corporate reputation against employment/recruitment scam networks",
+        "Disrupting deceptive financial schemes exploiting brand trust"
+      ],
+      "target_industries": ["BFSI", "FinTech", "Cryptocurrency", "Telecommunications", "Public Sector"],
+      "target_roles": ["Chief Information Security Officer (CISO)", "Fraud Risk Officer", "Head of Digital Crime Defense"],
+      "pain_points": [
+        "Customers losing savings to scammers using the institution's logo and name",
+        "Brand reputation taking severe hits when scam victims voice grievances publicly",
+        "Inability to detect private messenger scams (WhatsApp/Telegram groups)"
+      ],
+      "value_propositions": [
+        "Uncover financial scams before customers fall victim",
+        "Protect financial institutional credibility and regulatory compliance",
+        "Empower security teams with actionable intelligence and automated takedowns"
+      ],
+      "proof_points": [
+        "Comprehensive database of active digital scam campaigns",
+        "Trusted partner for financial regulators and premier banking institutions"
+      ]
+    },
+    {
+      "id": 17,
+      "product_id": "merchant_onboarding_verification",
+      "product_name": "Merchant Onboarding Verification",
+      "solution_title": "Merchant Onboarding Screening & Risk Verification — Merchant Onboarding Verification",
+      "trust_pillar": "Financial Trust",
+      "url": "https://www.mfilterit.com/merchant-onboarding-risk-analysis",
+      "description": "Automated merchant underwriting, digital footprint verification, AML/KYC checks, and website compliance risk analysis for payment gateways and acquiring banks.",
+      "capabilities": [
+        "Merchant website content and legality screening (illicit goods, gambling, adult)",
+        "Digital footprint and business legitimacy verification",
+        "Regulatory disclosure and terms-of-service compliance checks",
+        "Automated risk classification scoring (Low, Medium, High risk)",
+        "Continuous post-onboarding merchant website monitoring"
+      ],
+      "use_cases": [
+        "Accelerating merchant underwriting for payment processors and aggregators",
+        "Preventing onboarding of fraudulent shell merchants",
+        "Ongoing compliance monitoring to avoid card network fines (Visa/Mastercard BRAM/GBPP)"
+      ],
+      "target_industries": ["Payment Gateways", "Acquiring Banks", "Payment Service Providers (PSPs)", "FinTech Marketplaces"],
+      "target_roles": ["Head of Merchant Risk", "Chief Risk Officer", "Underwriting Lead", "Compliance Director"],
+      "pain_points": [
+        "Manual merchant website reviews take days, delaying onboarding velocity",
+        "Rogue merchants changing product catalog post-approval to sell prohibited goods",
+        "Heavy financial penalties from card schemes for hosting illicit merchant transactions"
+      ],
+      "value_propositions": [
+        "Cut merchant onboarding turnaround time from days to minutes",
+        "Eliminate card scheme compliance fines with continuous merchant website audits",
+        "Identify high-risk shell merchants before payment rails are exposed"
+      ],
+      "proof_points": [
+        "Powering merchant risk underwriting for top-tier payment gateways",
+        "Comprehensive regulatory taxonomy aligned with card network guidelines"
+      ]
+    },
+    {
+      "id": 18,
+      "product_id": "mule_account_detection",
+      "product_name": "Mule Account Detection Solution",
+      "solution_title": "Mule Account & Transaction Laundering Monitoring — Mule Account Detection Solution",
+      "trust_pillar": "Financial Trust",
+      "url": "https://www.mfilterit.com/mule-account-transaction-laundering-monitoring",
+      "description": "Behavioral AI engine uncovering mule bank accounts, transaction laundering networks, and coordinated illicit money movement for banks and payment networks.",
+      "capabilities": [
+        "Behavioral telemetry and mule account pattern recognition",
+        "Transaction laundering and hidden payment gateway hopping detection",
+        "Network graph analysis uncovering coordinated mule rings",
+        "Real-time transaction risk scoring and early-warning alerts",
+        "Regulatory reporting integration (STR / SAR compliance)"
+      ],
+      "use_cases": [
+        "Combating financial crime and money laundering in banking networks",
+        "Detecting transaction laundering on merchant payment aggregators",
+        "Stopping illicit cash-out networks stemming from cyber fraud and cyber scams"
+      ],
+      "target_industries": ["Retail Banking", "Digital Banks / Neo-banks", "Payment Processors", "Cross-Border Remittance"],
+      "target_roles": ["Chief Anti-Money Laundering Officer (CAMLO)", "Head of Financial Crime", "CISO", "Risk & Fraud Director"],
+      "pain_points": [
+        "Mule accounts opened with synthetic identities facilitating illicit funds movement",
+        "Heavy regulatory fines and scrutiny for failing to detect money laundering rings",
+        "Traditional rule-based systems generate excessive false positives"
+      ],
+      "value_propositions": [
+        "Detect mule account networks before illicit funds are cashed out",
+        "Prevent transaction laundering and preserve financial license standing",
+        "Reduce AML investigator false-positive workload with graph-based AI detection"
+      ],
+      "proof_points": [
+        "Specialized algorithms developed in partnership with leading financial institutions",
+        "Proven disruption of multi-layered mule account networks"
+      ]
+    }
+  ]
+}

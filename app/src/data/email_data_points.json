@@ -1,0 +1,314 @@
+[
+ {
+  "text": "Total Ad Spend Monitored ₹512 Cr",
+  "products": "Ad Traffic Validation"
+ },
+ {
+  "text": "mFilterIt flagged 5.2 lakh mule accounts in March 2026",
+  "products": "Mule Accounts"
+ },
+ {
+  "text": "Money saved ₹41.6 Cr",
+  "products": "Ad Traffic Validation"
+ },
+ {
+  "text": "22% — Across active campaigns, mFilterIt reports an average 22% of spend protected.",
+  "products": "Full-Funnel Ad Traffic Validation"
+ },
+ {
+  "text": "43% — Install-stage fraud found in mFilterIt’s analysis of 196 campaigns.",
+  "products": "Full-Funnel Ad Traffic Validation; App Fraud Detection"
+ },
+ {
+  "text": "17% — Click-stage fraud found in mFilterIt’s analysis of 196 campaigns.",
+  "products": "Full-Funnel Ad Traffic Validation; Web Traffic Validation for Performance Campaigns"
+ },
+ {
+  "text": "16% — In one CTV video campaign, mFilterIt found around 16% invalid traffic.",
+  "products": "Branding Campaign Ad Traffic Validation"
+ },
+ {
+  "text": "50% for 1 s display or 2 s video — Standard viewability threshold for display and video ads.",
+  "products": "Branding Campaign Ad Traffic Validation; Agentic AI Marketing for Branding Campaigns"
+ },
+ {
+  "text": "90.15% vs 79.65% — Attention scores for two non-skippable OTT creatives, 15 seconds and 25 seconds respectively, in one analysis.",
+  "products": "Branding Campaign Ad Traffic Validation; Agentic AI Marketing for Branding Campaigns"
+ },
+ {
+  "text": "756M+ — OTT ad requests reviewed over three months in one automotive campaign audit.",
+  "products": "Branding Campaign Ad Traffic Validation"
+ },
+ {
+  "text": "44 leads in one day — In one U.S. pay-per-lead campaign, mFilterIt identified 44 submissions from a single cookie ID in one day.",
+  "products": "Web Traffic Validation for Performance Campaigns; Affiliate Fraud Detection and Monitoring"
+ },
+ {
+  "text": "1.75× — Conversion rate versus baseline in one automotive campaign after click fraud protection.",
+  "products": "Web Traffic Validation for Performance Campaigns"
+ },
+ {
+  "text": "15.56% to 4.60% — In one auto brand’s Google Search campaign, measured lead fraud fell from 15.56% to 4.60% over nine months.",
+  "products": "Web Traffic Validation for Performance Campaigns"
+ },
+ {
+  "text": "40% — Average waste recovered over 90 days, as reported on the web performance page.",
+  "products": "Web Traffic Validation for Performance Campaigns"
+ },
+ {
+  "text": "200+ — Fraud signals tracked simultaneously for web performance campaigns.",
+  "products": "Web Traffic Validation for Performance Campaigns"
+ },
+ {
+  "text": "3× — Amount of fraud found versus single-layer tools, as reported on the web performance page.",
+  "products": "Web Traffic Validation for Performance Campaigns"
+ },
+ {
+  "text": "~18% — Fraud figure shown at the ad-click stage on the web performance page.",
+  "products": "Web Traffic Validation for Performance Campaigns"
+ },
+ {
+  "text": "~22% — Fraud figure shown at the landing-page stage on the web performance page.",
+  "products": "Web Traffic Validation for Performance Campaigns"
+ },
+ {
+  "text": "~35% — Fraud figure shown in the lead pipeline on the web performance page.",
+  "products": "Web Traffic Validation for Performance Campaigns"
+ },
+ {
+  "text": "19% — Average invalid leads detected in mFilterIt’s 2024–2025 Meta campaign analysis.",
+  "products": "Web Traffic Validation for Performance Campaigns"
+ },
+ {
+  "text": "28% — Average fake or low-quality profiles found in remarketing audiences in mFilterIt’s 2024–2025 Meta campaign analysis.",
+  "products": "Web Traffic Validation for Performance Campaigns"
+ },
+ {
+  "text": "12–15% — Average invalid PPC traffic reported on mFilterIt’s Google Search fraud page.",
+  "products": "Web Traffic Validation for Performance Campaigns"
+ },
+ {
+  "text": "20–25% — Conversion rate improvement reported on mFilterIt’s Google Search fraud page.",
+  "products": "Web Traffic Validation for Performance Campaigns"
+ },
+ {
+  "text": "15–20% — Cost per acquisition reduction reported on mFilterIt’s Google Search fraud page.",
+  "products": "Web Traffic Validation for Performance Campaigns"
+ },
+ {
+  "text": "61.37% to 38.29% — One MENA ride-hailing app saw measured install fraud drop from 61.37% in March to 38.29% in May after app traffic validation was introduced.",
+  "products": "App Fraud Detection"
+ },
+ {
+  "text": "35% — In-app event fraud found in mFilterIt’s 2024 analysis of 196 campaigns.",
+  "products": "App Fraud Detection; Full-Funnel Ad Traffic Validation"
+ },
+ {
+  "text": "18+ — mFilterIt’s app validation page lists coverage across 18+ fraud categories.",
+  "products": "App Fraud Detection"
+ },
+ {
+  "text": "24 hours — mFilterIt’s app validation page lists 24 hours for campaign performance visibility.",
+  "products": "App Fraud Detection"
+ },
+ {
+  "text": "60% — Average invalid installs detected, as reported on the app solution page.",
+  "products": "App Fraud Detection"
+ },
+ {
+  "text": "100% — Stated coverage of app funnel stages.",
+  "products": "App Fraud Detection"
+ },
+ {
+  "text": "40–50% — Invalid impressions reported in publisher campaign audits.",
+  "products": "App Fraud Detection"
+ },
+ {
+  "text": "50–60% — Invalid app installs reported in publisher campaign audits.",
+  "products": "App Fraud Detection"
+ },
+ {
+  "text": "35–40% — Invalid in-app events reported in publisher campaign audits.",
+  "products": "App Fraud Detection"
+ },
+ {
+  "text": "28% — In the 1000Farmacie case, mFilterIt found 28% of affiliate traffic showed invalid activity.",
+  "products": "Affiliate Fraud Detection and Monitoring; Full-Funnel Ad Traffic Validation"
+ },
+ {
+  "text": "21% — In mFilterIt’s Foxtale example, cost per click fell 21% after unauthorized brand-keyword bidding was addressed.",
+  "products": "Affiliate Fraud Detection and Monitoring"
+ },
+ {
+  "text": "3 generations — Generations of carrier billing fraud examined in mFilterIt’s direct carrier billing report.",
+  "products": "Direct Carrier Billing Fraud Detection"
+ },
+ {
+  "text": "40+ — mFilterIt reports brand suitability coverage across 40+ languages and regional contexts.",
+  "products": "Brand Safety and Suitability"
+ },
+ {
+  "text": "99% — Classification accuracy reported on the brand safety page.",
+  "products": "Brand Safety and Suitability"
+ },
+ {
+  "text": "16% — In one U.S. programmatic campaign, 16% of impressions in a single app were flagged for unsafe placements.",
+  "products": "Brand Safety and Suitability"
+ },
+ {
+  "text": "10B+ daily — Impressions analyzed daily, as reported on the brand safety page.",
+  "products": "Brand Safety and Suitability"
+ },
+ {
+  "text": "48 hours — Go-live timeframe from onboarding listed on the brand safety page.",
+  "products": "Brand Safety and Suitability"
+ },
+ {
+  "text": "28% to 51% — In a Saudi beverage case, Quick Market availability rose from 28% to 51% by the end of November.",
+  "products": "eCommerce Intelligence"
+ },
+ {
+  "text": "250+ — mFilterIt’s digital commerce intelligence page lists coverage across 250+ platforms.",
+  "products": "eCommerce Intelligence"
+ },
+ {
+  "text": "350+ — mFilterIt lists digital commerce intelligence coverage across 350+ categories.",
+  "products": "eCommerce Intelligence"
+ },
+ {
+  "text": "40+ — mFilterIt lists digital commerce intelligence coverage across 40+ countries.",
+  "products": "eCommerce Intelligence"
+ },
+ {
+  "text": "30+ — mFilterIt’s digital commerce intelligence page reports serving 30+ clients.",
+  "products": "eCommerce Intelligence"
+ },
+ {
+  "text": "~36% — Product availability observed for one Indian bakery brand across the eCommerce platforms studied.",
+  "products": "eCommerce Intelligence"
+ },
+ {
+  "text": "57% to 100% — Carrefour product availability for one beverage brand in Saudi Arabia by the end of the study.",
+  "products": "eCommerce Intelligence"
+ },
+ {
+  "text": "86% to 94% — Nana product availability for one beverage brand in Saudi Arabia by the end of the study.",
+  "products": "eCommerce Intelligence"
+ },
+ {
+  "text": "+82% orders — One D2C beverage brand’s Blinkit orders rose 82% in a month after changes to scheduling, targeting, and bidding.",
+  "products": "Agentic AI Marketing for eCommerce"
+ },
+ {
+  "text": "₹189 to ₹153 — One D2C beverage brand’s cost per order moved from ₹189 to ₹153 from November to December 2025 on Blinkit.",
+  "products": "Agentic AI Marketing for eCommerce"
+ },
+ {
+  "text": "₹330,000 to ₹530,000 — Revenue for one D2C beverage brand on Blinkit from November to December 2025, using the rounded values reported in the case study.",
+  "products": "Agentic AI Marketing for eCommerce"
+ },
+ {
+  "text": "0.92× to 1.58× — Return on ad spend for the Blinkit beverage brand’s campaigns from November to December 2025.",
+  "products": "Agentic AI Marketing for eCommerce"
+ },
+ {
+  "text": "40+ — mFilterIt’s brand protection workflow scans across 40+ platforms and other digital sources.",
+  "products": "Digital Brand Protection"
+ },
+ {
+  "text": "70–80% within 48 hours — mFilterIt reports that 70–80% of successful Facebook and Instagram takedowns were completed within 48 hours.",
+  "products": "Digital Brand Protection"
+ },
+ {
+  "text": "85–95% — mFilterIt’s brand protection FAQ reports an overall takedown success rate of 85–95% across platforms.",
+  "products": "Digital Brand Protection"
+ },
+ {
+  "text": "3M+ in 12 months — Brand threats removed in the 12-month period cited on the homepage.",
+  "products": "Digital Brand Protection"
+ },
+ {
+  "text": "90–95% — Successful takedown rate across platforms shown in the brand protection workflow section. The FAQ reports a separate 85–95% range.",
+  "products": "Digital Brand Protection"
+ },
+ {
+  "text": "80% within 48 hours — Share of takedowns completed within 48 hours of filing, as reported in the brand protection workflow section.",
+  "products": "Digital Brand Protection"
+ },
+ {
+  "text": "20+ — Social networks listed in brand protection platform coverage.",
+  "products": "Digital Brand Protection"
+ },
+ {
+  "text": "50+ — Marketplaces listed in brand protection platform coverage.",
+  "products": "Digital Brand Protection"
+ },
+ {
+  "text": "5+ — Search engines listed in brand protection platform coverage.",
+  "products": "Digital Brand Protection"
+ },
+ {
+  "text": "10+ — Messaging apps listed in brand protection platform coverage.",
+  "products": "Digital Brand Protection"
+ },
+ {
+  "text": "340K+ — Counterfeit listings removed in the source page’s stated prior year.",
+  "products": "Counterfeit Detection"
+ },
+ {
+  "text": "50+ — mFilterIt’s counterfeit protection page section reports active enforcement across 50+ marketplaces.",
+  "products": "Counterfeit Detection"
+ },
+ {
+  "text": "30+ — Risk signals analyzed per suspected counterfeit listing.",
+  "products": "Counterfeit Detection"
+ },
+ {
+  "text": "4+ — Classification tiers for scoring suspected counterfeit listings.",
+  "products": "Counterfeit Detection"
+ },
+ {
+  "text": "24/7 — Continuous monitoring across digital channels stated on the counterfeit detection page.",
+  "products": "Counterfeit Detection"
+ },
+ {
+  "text": "5,000+ — In an LPG-related scam investigation, mFilterIt identified more than 5,000 fake LPG bookings.",
+  "products": "Digital Scam Monitoring and Detection"
+ },
+ {
+  "text": "500,000+ — UPI or bank accounts detected in the source page’s stated 12-month period.",
+  "products": "Digital Scam Monitoring and Detection; Mule Account and Transaction Laundering Monitoring"
+ },
+ {
+  "text": "250+ — mFilterIt’s scam monitoring page reports protecting 250+ brands across BFSI, FMCG, telecom and OTT.",
+  "products": "Digital Scam Monitoring and Detection"
+ },
+ {
+  "text": "40+ — Countries with active scam monitoring and enforcement operations, as reported on the solution page.",
+  "products": "Digital Scam Monitoring and Detection"
+ },
+ {
+  "text": "102,000+ — Merchant websites monitored as part of onboarding checks.",
+  "products": "Merchant Onboarding Risk Analysis"
+ },
+ {
+  "text": "610,000+ — mFilterIt’s merchant risk page reports more than 610,000 merchant category code validations.",
+  "products": "Merchant Onboarding Risk Analysis"
+ },
+ {
+  "text": "24/7 — mFilterIt’s merchant risk page lists 24/7 continuous monitoring as a capability.",
+  "products": "Merchant Onboarding Risk Analysis"
+ },
+ {
+  "text": "754,000+ — Periodic website monitoring volume published on the merchant risk page. The page does not define the counting unit.",
+  "products": "Merchant Onboarding Risk Analysis"
+ },
+ {
+  "text": "6 checks — Configurable ongoing merchant checks, including restricted content and website redirects.",
+  "products": "Merchant Onboarding Risk Analysis; Mule Account and Transaction Laundering Monitoring"
+ },
+ {
+  "text": "1 million+ monthly — Accounts or payment instruments identified monthly via the India-specific flow described on the mule monitoring page.",
+  "products": "Mule Account and Transaction Laundering Monitoring"
+ }
+]

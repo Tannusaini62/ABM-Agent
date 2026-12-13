@@ -1,0 +1,43 @@
+// Claude company finder: only real companies with a source page survive. Run: npx tsx tests/claudeCompanies.test.mts (no network)
+const C = await import(new URL('../src/server/claudeCompanies.ts', import.meta.url).href);
+const assert = (c: any, m: string) => { if (!c) { console.error('FAIL', m); process.exit(1); } console.log('ok  ', m); };
+const text = 'Here you go:\n```json\n[{"name":"Acme Pay","domain":"https://www.acmepay.ae/about","country":"UAE","industry":"Fintech","source_url":"https://news.example.com/top-fintechs/"},' +
+  '{"name":"Ghost Co","domain":"ghost.ae","source_url":"https://made-up.example.com/x"},{"name":"No Site","domain":"","source_url":"https://news.example.com/top-fintechs"},' +
+  '{"name":"Acme Pay again","domain":"acmepay.ae","source_url":"https://news.example.com/top-fintechs"},{"name":"Old One","domain":"old.ae","source_url":"https://news.example.com/top-fintechs"}]\n```';
+const raw = C.parseCompanyJson(text);
+assert(raw.length === 5, 'reads the JSON list inside a code block');
+assert(C.parseCompanyJson('no json here').length === 0, 'no list → nothing');
+const r = C.filterCompanies(raw, [{ url: 'https://news.example.com/top-fintechs', title: 'Top fintechs' }], { exclude: ['old.ae'] });
+assert(r.companies.length === 1 && r.companies[0].domain === 'acmepay.ae' && r.companies[0].website === 'https://acmepay.ae', 'keeps the real company with a clean website');
+assert(r.companies[0].source_title === 'Top fintechs', 'keeps the source page');
+const why = Object.fromEntries(r.dropped.map((d: any) => [d.name, d.why]));
+assert(why['Ghost Co'] === 'source page not found in the search results', 'drops a company whose source was not in the search results');
+assert(why['No Site'] === 'no website', 'drops a company without a website');
+assert(why['Acme Pay again'] === 'already in the list' && why['Old One'] === 'already in the list', 'no duplicates and skips companies already in the campaign');
+assert(!C.claudeConfigured() || !!process.env.ANTHROPIC_API_KEY, 'configured only with ANTHROPIC_API_KEY');
+
+// Employee count: only companies with 100+ employees shown on a page from the search
+const srcs = [{ url: 'https://news.example.com/list' }, { url: 'https://www.linkedin.com/company/big', title: 'Big on LinkedIn' }, { url: 'https://www.linkedin.com/company/small' }];
+const emp = C.filterCompanies([
+  { name: 'Big Co', domain: 'big.com', source_url: 'https://news.example.com/list', employees: '1,200+', employee_source_url: 'https://linkedin.com/company/big/' },
+  { name: 'Small Co', domain: 'small.com', source_url: 'https://news.example.com/list', employees: 40, employee_source_url: 'https://www.linkedin.com/company/small' },
+  { name: 'Guess Co', domain: 'guess.com', source_url: 'https://news.example.com/list', employees: 500, employee_source_url: 'https://made-up.example.com/size' },
+  { name: 'Silent Co', domain: 'silent.com', source_url: 'https://news.example.com/list' },
+], srcs, { minEmployees: 100 });
+const ewhy = Object.fromEntries(emp.dropped.map((d: any) => [d.name, d.why]));
+assert(emp.companies.length === 1 && emp.companies[0].employees === 1200 && emp.companies[0].employee_source_title === 'Big on LinkedIn', 'keeps 1,200+ employees with its LinkedIn page as proof');
+assert(/fewer than 100/.test(ewhy['Small Co']), 'drops a company under 100 employees');
+assert(/employee count/.test(ewhy['Guess Co']) && /employee count/.test(ewhy['Silent Co']), 'drops companies whose employee count has no page from the search');
+assert(C.employeeNumber('about 2.5k employees') === 2500 && C.employeeNumber('500-1000') === 500 && C.employeeNumber('') === null, 'reads employee numbers');
+
+// Keeps searching until 50 qualify (first 3 searches together, then top-ups that leave out what was found)
+let calls = 0; const seenExclude: number[] = [];
+const fake = async (q: any) => { calls++; seenExclude.push(q.exclude.length); const start = calls * 100;
+  return { companies: Array.from({ length: 15 }, (_, i) => ({ name: 'C' + (start + i), domain: `c${start + i}.com`, employees: 300 })), dropped: [], searches: 3, model: 'fake' }; };
+const many = await C.findManyCompanies({ products: [], industries: ['fintech'], geographies: ['UAE'], exclude: [], minEmployees: 100, target: 50 }, fake);
+assert(many.companies.length >= 50 && !many.short, `reaches 50 companies (got ${many.companies.length} in ${calls} searches)`);
+assert(seenExclude.slice(0, 3).every(n => n === 0) && seenExclude[3] === 45, 'first 3 searches run together, then top-ups leave out the 45 already found');
+let dry = 0;
+const fewOnly = await C.findManyCompanies({ products: [], industries: ['x'], geographies: ['UAE'], exclude: [], minEmployees: 100, target: 50 }, async () => { dry++; return { companies: dry === 1 ? [{ name: 'Only', domain: 'only.com', employees: 150 }] : [], dropped: [], searches: 1, model: 'fake' }; });
+assert(fewOnly.companies.length === 1 && fewOnly.short && dry <= 5, `stops when nothing new is found and reports the shortfall (${dry} searches)`);
+console.log('all Claude company tests passed');

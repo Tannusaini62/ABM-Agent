@@ -1,0 +1,847 @@
+[
+ {
+  "company": "Hala ride",
+  "product": "APP Fraud Detection",
+  "country": "UAE"
+ },
+ {
+  "company": "RBL Bank",
+  "product": "Brand Infringement",
+  "country": "India"
+ },
+ {
+  "company": "Sandisk",
+  "product": "WEB Fraud Detection( PPC, Google, Facebook)",
+  "country": "India"
+ },
+ {
+  "company": "Cove Community",
+  "product": "WEB Fraud Detection( PPC, Google, Facebook)",
+  "country": "United States"
+ },
+ {
+  "company": "McDonalds",
+  "product": "APP Fraud Detection",
+  "country": "India"
+ },
+ {
+  "company": "Virgin Mobile",
+  "product": "APP Fraud Detection",
+  "country": "UAE"
+ },
+ {
+  "company": "Godrej Properties",
+  "product": "Brand Infringement",
+  "country": "India"
+ },
+ {
+  "company": "Mahindra Finance",
+  "product": "WEB Fraud Detection( PPC, Google, Facebook)",
+  "country": "India"
+ },
+ {
+  "company": "Mahindra Finance",
+  "product": "WEB Fraud Detection( Affiliates)",
+  "country": "India"
+ },
+ {
+  "company": "McDonalds",
+  "product": "Retargeting Fraud Detection",
+  "country": "India"
+ },
+ {
+  "company": "Prestige Construction",
+  "product": "WEB Fraud Detection( PPC, Google, Facebook)",
+  "country": "India"
+ },
+ {
+  "company": "Amazon",
+  "product": "APP Fraud Detection",
+  "country": "India"
+ },
+ {
+  "company": "Phonepe",
+  "product": "Merchant Onboarding",
+  "country": "India"
+ },
+ {
+  "company": "Aditya Birla One",
+  "product": "WEB Fraud Detection( PPC, Google, Facebook)",
+  "country": "India"
+ },
+ {
+  "company": "Licious",
+  "product": "Web Fraud Detection_Branding",
+  "country": "India"
+ },
+ {
+  "company": "Prestige Construction",
+  "product": "Brand Infringement",
+  "country": "India"
+ },
+ {
+  "company": "Pepsi",
+  "product": "Ecommerce Intelligence( mScanIt)",
+  "country": "UAE"
+ },
+ {
+  "company": "Pinelabs",
+  "product": "Merchant Onboarding",
+  "country": "India"
+ },
+ {
+  "company": "Airtel India",
+  "product": "WEB Fraud Detection( PPC, Google, Facebook)",
+  "country": "India"
+ },
+ {
+  "company": "NPCI",
+  "product": "Transaction Laundering",
+  "country": "India"
+ },
+ {
+  "company": "Axis Bank",
+  "product": "Transaction Laundering",
+  "country": "India"
+ },
+ {
+  "company": "Virgin Mobile",
+  "product": "Click Integrity",
+  "country": "India"
+ },
+ {
+  "company": "V Guard",
+  "product": "Ecommerce Intelligence( mScanIt)",
+  "country": "India"
+ },
+ {
+  "company": "Xapads",
+  "product": "Youtube Relevancy",
+  "country": "India"
+ },
+ {
+  "company": "HDFC",
+  "product": "APP Fraud Detection",
+  "country": "India"
+ },
+ {
+  "company": "Zepto",
+  "product": "APP Fraud Detection",
+  "country": "India"
+ },
+ {
+  "company": "Vyaparify",
+  "product": "Brand Infringement",
+  "country": "India"
+ },
+ {
+  "company": "Reckitt Benckiser India",
+  "product": "WEB Fraud Detection( PPC, Google, Facebook)",
+  "country": "India"
+ },
+ {
+  "company": "Reckitt Benckiser India",
+  "product": "Web Fraud Detection_Branding",
+  "country": "India"
+ },
+ {
+  "company": "McDonalds",
+  "product": "YouTube Brand Safety",
+  "country": "India"
+ },
+ {
+  "company": "Interactive Avenues",
+  "product": "Ecommerce Intelligence( mScanIt)",
+  "country": "India"
+ },
+ {
+  "company": "Angel Broking",
+  "product": "Brand Infringement",
+  "country": "India"
+ },
+ {
+  "company": "ICICI Bank",
+  "product": "Brand Infringement",
+  "country": "India"
+ },
+ {
+  "company": "Raymonds Realty",
+  "product": "WEB Fraud Detection( Affiliates)",
+  "country": "India"
+ },
+ {
+  "company": "Airtel payments bank",
+  "product": "Transaction Laundering",
+  "country": "India"
+ },
+ {
+  "company": "Raymonds Realty",
+  "product": "WEB Fraud Detection( PPC, Google, Facebook)",
+  "country": "India"
+ },
+ {
+  "company": "ITC",
+  "product": "Ecommerce Intelligence( mScanIt)",
+  "country": "India"
+ },
+ {
+  "company": "Make My Trip",
+  "product": "APP Fraud Detection",
+  "country": "India"
+ },
+ {
+  "company": "ITC Personal Care",
+  "product": "Creative_Compliance",
+  "country": "India"
+ },
+ {
+  "company": "ITC FOODS",
+  "product": "Ecommerce Intelligence( mScanIt)",
+  "country": "India"
+ },
+ {
+  "company": "ITC Foods",
+  "product": "Creative_Compliance",
+  "country": "India"
+ },
+ {
+  "company": "Licious",
+  "product": "APP Fraud Detection",
+  "country": "India"
+ },
+ {
+  "company": "Amity Univoedtech",
+  "product": "WEB Fraud Detection( PPC, Google, Facebook)",
+  "country": "India"
+ },
+ {
+  "company": "Make My Trip",
+  "product": "Incent Fraud Detection",
+  "country": "India"
+ },
+ {
+  "company": "ITC FOODS",
+  "product": "Web Fraud Detection_Branding",
+  "country": "India"
+ },
+ {
+  "company": "Net Marketing Co. Ltd.",
+  "product": "FingerPrinting",
+  "country": "Japan"
+ },
+ {
+  "company": "Cleartrip",
+  "product": "Brand Bidding(For Affiliates)",
+  "country": "India"
+ },
+ {
+  "company": "PayU",
+  "product": "Brand Infringement",
+  "country": "India"
+ },
+ {
+  "company": "1000farmacie",
+  "product": "WEB Fraud Detection( Affiliates)",
+  "country": "Italy"
+ },
+ {
+  "company": "Royal Enfield",
+  "product": "WEB Fraud Detection( Affiliates)",
+  "country": "India"
+ },
+ {
+  "company": "Xsilica Software Solutions",
+  "product": "Merchant Onboarding",
+  "country": "India"
+ },
+ {
+  "company": "Kotak Mahindra Life Insurance",
+  "product": "WEB Fraud Detection( PPC, Google, Facebook)",
+  "country": "India"
+ },
+ {
+  "company": "Starzplay",
+  "product": "WEB Fraud Detection( Affiliates)",
+  "country": "UAE"
+ },
+ {
+  "company": "Jubilant Foods",
+  "product": "Ecommerce Intelligence( mScanIt)",
+  "country": "India"
+ },
+ {
+  "company": "Axis Bank",
+  "product": "Brand Infringement",
+  "country": "India"
+ },
+ {
+  "company": "Bajaj Finserv",
+  "product": "Brand Infringement",
+  "country": "India"
+ },
+ {
+  "company": "MTN Ghana",
+  "product": "DCB Fraud Detection",
+  "country": "Ghana"
+ },
+ {
+  "company": "Safaricom",
+  "product": "DCB Fraud Detection",
+  "country": "Kenya"
+ },
+ {
+  "company": "Amity Univoedtech",
+  "product": "Brand Bidding(For Affiliates)",
+  "country": "India"
+ },
+ {
+  "company": "Maruti",
+  "product": "Web Fraud Detection_Branding",
+  "country": "India"
+ },
+ {
+  "company": "Aditya Birla One",
+  "product": "Lead Scoring",
+  "country": "India"
+ },
+ {
+  "company": "Samsung",
+  "product": "WEB Fraud Detection( PPC, Google, Facebook)",
+  "country": "India"
+ },
+ {
+  "company": "Paytm",
+  "product": "Transaction Laundering",
+  "country": "India"
+ },
+ {
+  "company": "PLIX",
+  "product": "Ecommerce Intelligence( mScanIt)",
+  "country": "India"
+ },
+ {
+  "company": "Sandisk",
+  "product": "WEB Fraud Detection( Affiliates)",
+  "country": "India"
+ },
+ {
+  "company": "Nazara",
+  "product": "DCB Fraud Detection",
+  "country": "India"
+ },
+ {
+  "company": "Smartcoin(olyv)",
+  "product": "APP Fraud Detection",
+  "country": "India"
+ },
+ {
+  "company": "PurePlay",
+  "product": "Ecommerce Intelligence( mScanIt)",
+  "country": "India"
+ },
+ {
+  "company": "TCPL",
+  "product": "Web Fraud Detection_Branding",
+  "country": "India"
+ },
+ {
+  "company": "Kotak bank",
+  "product": "Transaction Laundering",
+  "country": "India"
+ },
+ {
+  "company": "Pinelabs",
+  "product": "Chargeback/ Payment Analytics",
+  "country": "India"
+ },
+ {
+  "company": "ShareChat",
+  "product": "YouTube Brand Safety",
+  "country": "India"
+ },
+ {
+  "company": "Africom Media Limited",
+  "product": "DCB Fraud Detection",
+  "country": "Kenya"
+ },
+ {
+  "company": "HDFC",
+  "product": "YouTube Brand Safety",
+  "country": "India"
+ },
+ {
+  "company": "Godrej Appliances",
+  "product": "Web Fraud Detection_Branding",
+  "country": "India"
+ },
+ {
+  "company": "Godrej Appliances",
+  "product": "WEB Fraud Detection( PPC, Google, Facebook)",
+  "country": "India"
+ },
+ {
+  "company": "Godrej Appliances",
+  "product": "YouTube Brand Safety",
+  "country": "India"
+ },
+ {
+  "company": "HDFC",
+  "product": "Brand Infringement",
+  "country": "India"
+ },
+ {
+  "company": "Make My Trip",
+  "product": "Web Fraud Detection_Branding",
+  "country": "India"
+ },
+ {
+  "company": "Cleartrip",
+  "product": "Ecommerce Intelligence( mScanIt)",
+  "country": "India"
+ },
+ {
+  "company": "Hem Securities",
+  "product": "Brand Infringement",
+  "country": "India"
+ },
+ {
+  "company": "BharatPe",
+  "product": "Transaction Laundering",
+  "country": "India"
+ },
+ {
+  "company": "Hakuhodo International",
+  "product": "Ecommerce Intelligence( mScanIt)",
+  "country": "Thailand"
+ },
+ {
+  "company": "Motilal Oswal",
+  "product": "Brand Infringement",
+  "country": "India"
+ },
+ {
+  "company": "RP Digital",
+  "product": "DCB Fraud Detection",
+  "country": "India"
+ },
+ {
+  "company": "SK M INFORMATION TECHNOLOGY LLC",
+  "product": "DCB Fraud Detection",
+  "country": "United Arab Emirates"
+ },
+ {
+  "company": "Orion Digital",
+  "product": "DCB Fraud Detection",
+  "country": "Ghana"
+ },
+ {
+  "company": "Storia Foods",
+  "product": "Ecommerce Intelligence( mScanIt)",
+  "country": "India"
+ },
+ {
+  "company": "Love local",
+  "product": "Ecommerce Intelligence( mScanIt)",
+  "country": "India"
+ },
+ {
+  "company": "Easebuzz",
+  "product": "Transaction Laundering",
+  "country": "India"
+ },
+ {
+  "company": "ICICI",
+  "product": "VAPT",
+  "country": "India"
+ },
+ {
+  "company": "Sead Digital",
+  "product": "Ecommerce Intelligence( mScanIt)",
+  "country": "UAE"
+ },
+ {
+  "company": "HDFC",
+  "product": "Transaction Laundering",
+  "country": "India"
+ },
+ {
+  "company": "Omnicom Media Group",
+  "product": "Ecommerce Intelligence( mScanIt)",
+  "country": "India"
+ },
+ {
+  "company": "Nivaasoft",
+  "product": "DCB Fraud Detection",
+  "country": "India"
+ },
+ {
+  "company": "ITC Personal Care",
+  "product": "Web Fraud Detection_Branding",
+  "country": "India"
+ },
+ {
+  "company": "Krishil7",
+  "product": "DCB Fraud Detection",
+  "country": "Ghana"
+ },
+ {
+  "company": "Grupo Bimbo",
+  "product": "Ecommerce Intelligence( mScanIt)",
+  "country": "India"
+ },
+ {
+  "company": "Crax",
+  "product": "Web Fraud Detection_Branding",
+  "country": "India"
+ },
+ {
+  "company": "Mahindra Finance",
+  "product": "Brand Infringement",
+  "country": "India"
+ },
+ {
+  "company": "Hello ProjectUSA",
+  "product": "WEB Fraud Detection( PPC, Google, Facebook)",
+  "country": "United States"
+ },
+ {
+  "company": "Performace",
+  "product": "Web Fraud Detection_Branding",
+  "country": "India"
+ },
+ {
+  "company": "ITC Cigarettes",
+  "product": "Brand Infringement",
+  "country": "India"
+ },
+ {
+  "company": "Canara Bank",
+  "product": "Web Fraud Detection_Branding",
+  "country": "India"
+ },
+ {
+  "company": "The jewelry group Australia",
+  "product": "WEB Fraud Detection( PPC, Google, Facebook)",
+  "country": "Australia"
+ },
+ {
+  "company": "DigiAd Global",
+  "product": "Web Fraud Detection_Branding",
+  "country": "India"
+ },
+ {
+  "company": "DP World",
+  "product": "Lead Scoring",
+  "country": "UAE"
+ },
+ {
+  "company": "Kotak Bank",
+  "product": "Brand Infringement",
+  "country": "India"
+ },
+ {
+  "company": "XtraCover",
+  "product": "Ecommerce Intelligence( mScanIt)",
+  "country": "India"
+ },
+ {
+  "company": "National Forensic Science University(NFSU)",
+  "product": "Transaction Laundering",
+  "country": "India"
+ },
+ {
+  "company": "Godrej Interio",
+  "product": "Web Fraud Detection_Branding",
+  "country": "India"
+ },
+ {
+  "company": "DoseDaily",
+  "product": "Brand Bidding(For Affiliates)",
+  "country": "United States"
+ },
+ {
+  "company": "Times Group",
+  "product": "Brand Infringement",
+  "country": "India"
+ },
+ {
+  "company": "SanDisk",
+  "product": "Ecommerce MPulse",
+  "country": "India"
+ },
+ {
+  "company": "Dabur",
+  "product": "Web Fraud Detection_Branding",
+  "country": "India"
+ },
+ {
+  "company": "Bajaj Finance",
+  "product": "Transaction Laundering",
+  "country": "India"
+ },
+ {
+  "company": "pay10",
+  "product": "Merchant Onboarding",
+  "country": "India"
+ },
+ {
+  "company": "UNext Learning",
+  "product": "Brand Bidding(For Affiliates)",
+  "country": "India"
+ },
+ {
+  "company": "Kam Ecommerce",
+  "product": "Ecommerce Intelligence( mScanIt)",
+  "country": "India"
+ },
+ {
+  "company": "Abhibus",
+  "product": "APP Fraud Detection",
+  "country": "India"
+ },
+ {
+  "company": "Super Money",
+  "product": "APP Fraud Detection",
+  "country": "India"
+ },
+ {
+  "company": "Orange Health",
+  "product": "APP Fraud Detection",
+  "country": "India"
+ },
+ {
+  "company": "FYERS",
+  "product": "APP Fraud Detection",
+  "country": "India"
+ },
+ {
+  "company": "RBL Bank",
+  "product": "Merchant Onboarding",
+  "country": "India"
+ },
+ {
+  "company": "Federal Bank",
+  "product": "Transaction Laundering",
+  "country": "India"
+ },
+ {
+  "company": "Interesting Times",
+  "product": "APP Fraud Detection",
+  "country": "UAE"
+ },
+ {
+  "company": "Pinelabs",
+  "product": "Transaction Laundering",
+  "country": "India"
+ },
+ {
+  "company": "KuduApp",
+  "product": "APP Fraud Detection",
+  "country": "Saudi Arabia"
+ },
+ {
+  "company": "ITW",
+  "product": "Click Integrity",
+  "country": "Lebanon"
+ },
+ {
+  "company": "Godrej Interio",
+  "product": "WEB Fraud Detection( Affiliates)",
+  "country": "India"
+ },
+ {
+  "company": "NPCI",
+  "product": "Investment Scam",
+  "country": "India"
+ },
+ {
+  "company": "Shivalik Bank",
+  "product": "Transaction Laundering",
+  "country": "India"
+ },
+ {
+  "company": "Dell India",
+  "product": "Ecommerce Intelligence( mScanIt)",
+  "country": "India"
+ },
+ {
+  "company": "Eskimi",
+  "product": "Web Fraud Detection_Branding",
+  "country": "Bangladesh"
+ },
+ {
+  "company": "ICICI Bank",
+  "product": "Chargeback/ Payment Analytics",
+  "country": "India"
+ },
+ {
+  "company": "Orange Health",
+  "product": "WEB Fraud Detection( PPC, Google, Facebook)",
+  "country": "India"
+ },
+ {
+  "company": "ICICI Bank",
+  "product": "Merchant Onboarding",
+  "country": "India"
+ },
+ {
+  "company": "Hyundai",
+  "product": "Web Fraud Detection_Branding",
+  "country": "India"
+ },
+ {
+  "company": "MakeMyTrip",
+  "product": "Influencer Monitoring",
+  "country": "India"
+ },
+ {
+  "company": "ICICI Bank",
+  "product": "Creative_Compliance",
+  "country": "India"
+ },
+ {
+  "company": "MMADPay",
+  "product": "Merchant Onboarding",
+  "country": "India"
+ },
+ {
+  "company": "MMADPay",
+  "product": "Transaction Laundering",
+  "country": "India"
+ },
+ {
+  "company": "ITC Personal Care",
+  "product": "Ecommerce Intelligence( mScanIt)",
+  "country": "India"
+ },
+ {
+  "company": "Orange Health",
+  "product": "Web Fraud Detection_Branding",
+  "country": "India"
+ },
+ {
+  "company": "MakeMyTrip",
+  "product": "Affiliate Monitoring",
+  "country": "India"
+ },
+ {
+  "company": "Billcut",
+  "product": "WEB Fraud Detection( Affiliates)",
+  "country": "India"
+ },
+ {
+  "company": "IDFC First Bank",
+  "product": "WEB Fraud Detection( PPC, Google, Facebook)",
+  "country": "India"
+ },
+ {
+  "company": "PayU",
+  "product": "Transaction Laundering",
+  "country": "India"
+ },
+ {
+  "company": "Mokobara",
+  "product": "WEB Fraud Detection( PPC, Google, Facebook)",
+  "country": "India"
+ },
+ {
+  "company": "PayU",
+  "product": "Merchant Onboarding",
+  "country": "India"
+ },
+ {
+  "company": "Hyundai",
+  "product": "WEB Fraud Detection( PPC, Google, Facebook)",
+  "country": "India"
+ },
+ {
+  "company": "Abhibus",
+  "product": "Click Integrity",
+  "country": "India"
+ },
+ {
+  "company": "HDFC Bank",
+  "product": "WEB Fraud Detection( PPC, Google, Facebook)",
+  "country": "India"
+ },
+ {
+  "company": "Easebuzz",
+  "product": "Merchant Onboarding",
+  "country": "India"
+ },
+ {
+  "company": "Maruti",
+  "product": "Ad Monitoring & Analysis",
+  "country": "India"
+ },
+ {
+  "company": "Xsilica Software Solutions",
+  "product": "Transaction Laundering",
+  "country": "India"
+ },
+ {
+  "company": "Bank Muscat",
+  "product": "Merchant Onboarding",
+  "country": "Muscat"
+ },
+ {
+  "company": "Ixigo",
+  "product": "Click Integrity",
+  "country": "India"
+ },
+ {
+  "company": "Bharat Electronics Limited(BEL)",
+  "product": "Brand Infringement",
+  "country": "India"
+ },
+ {
+  "company": "CyberPulse",
+  "product": "Transaction Laundering",
+  "country": "India"
+ },
+ {
+  "company": "Delhi Talent Hunt",
+  "product": "Web Fraud Detection_Branding",
+  "country": "India"
+ },
+ {
+  "company": "Airtel payments bank",
+  "product": "Investment Scam",
+  "country": "India"
+ },
+ {
+  "company": "Dabur",
+  "product": "Brand Infringement",
+  "country": "India"
+ },
+ {
+  "company": "Ixigo",
+  "product": "APP Fraud Detection",
+  "country": "India"
+ },
+ {
+  "company": "Licious",
+  "product": "Retargeting Fraud Detection",
+  "country": "India"
+ },
+ {
+  "company": "ITC FOODS",
+  "product": "Brand MPulse",
+  "country": "India"
+ },
+ {
+  "company": "Vtion",
+  "product": "Ecommerce Intelligence( mScanIt)",
+  "country": "India"
+ },
+ {
+  "company": "Delhi Talent Hunt",
+  "product": "WEB Fraud Detection( PPC, Google, Facebook)",
+  "country": "India"
+ },
+ {
+  "company": "Yes Bank",
+  "product": "Brand Infringement",
+  "country": "India"
+ }
+]
