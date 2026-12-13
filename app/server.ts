@@ -12821,7 +12821,7 @@ async function startServer() {
   if (!isProduction) {
     const { createServer: createViteServer } = await import('vite'); // dev only — never bundled into the Vercel function
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: { middlewareMode: true, allowedHosts: ['.adfilterit.com', 'localhost', '.app.github.dev', ...(process.env.ALLOWED_HOSTS || '').split(',').filter(Boolean)] },
       appType: 'spa',
     });
     app.use(vite.middlewares);
