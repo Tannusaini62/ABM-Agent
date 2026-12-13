@@ -113,7 +113,8 @@ function connOptions(): any {
   // or set MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL=true on purpose.
   const host = mysqlInfo().host;
   const allowPublicKeyRetrieval = /^(1|true|yes)$/i.test(env('MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL')) || (!ssl && /^(127\.0\.0\.1|localhost|::1)$/i.test(host));
-  const common = { allowPublicKeyRetrieval, waitForConnections: true, connectionLimit: Number(env('MYSQL_POOL_SIZE') || 5), maxIdle: 5, idleTimeout: 60_000, enableKeepAlive: true, charset: 'utf8mb4', ...(ssl ? { ssl } : {}) };
+  const common = { allowPublicKeyRetrieval, waitForConnections: true, connectionLimit: Number(env('MYSQL_POOL_SIZE') || 5), maxIdle: 5, idleTimeout: 30_000, // close idle connections before TiDB Cloud/load balancers drop them
+     enableKeepAlive: true, charset: 'utf8mb4', ...(ssl ? { ssl } : {}) };
   const u = mysqlUrl();
   return u ? { uri: u, ...common } : {
     host: env('MYSQL_HOST', 'DB_HOST'), port: Number(env('MYSQL_PORT', 'DB_PORT') || 3306),
@@ -125,6 +126,13 @@ function getPool(): mysql.Pool {
   if (pool) return pool;
   startKeeper();
   pool = mysql.createPool(connOptions());
+  // A connection the server already closed (idle timeout, TiDB Cloud restart) fails once; retry on a fresh one.
+  const lost = (e: any) => /PROTOCOL_CONNECTION_LOST|ECONNRESET|EPIPE|ETIMEDOUT|ER_CLIENT_INTERACTION_TIMEOUT|closed state|Connection lost/i.test(`${e?.code} ${e?.message}`);
+  for (const m of ['query', 'execute'] as const) {
+    const orig = (pool as any)[m].bind(pool);
+    (pool as any)[m] = async (...a: any[]) => { try { return await orig(...a); } catch (e) { if (!lost(e)) throw e; return orig(...a); } };
+  }
+  pool.on('connection', (c: any) => c.on?.('error', () => {})); // a dropped idle connection must not crash the app
   return pool;
 }
 
