@@ -1,0 +1,32 @@
+# Render Blueprint: one always-on Docker web service, auto-deploys on every push to main.
+services:
+  - type: web
+    name: abm-agent
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: starter
+    region: singapore
+    branch: main
+    autoDeploy: true
+    healthCheckPath: /api/health/integrations
+    envVars:
+      - key: MYSQL_HOST
+        value: gateway01.ap-northeast-1.prod.aws.tidbcloud.com
+      - key: MYSQL_PORT
+        value: "4000"
+      - key: MYSQL_DATABASE
+        value: abm_agent
+      - key: MYSQL_SSL
+        value: "true"
+      - key: MYSQL_USER
+        sync: false
+      - key: MYSQL_PASSWORD
+        sync: false
+      - key: SESSION_SECRET
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: APP_URL
+        sync: false
