@@ -87,7 +87,7 @@ export async function enqueue(kind: string, refId: string, payload: any, opts: {
       const [rows]: any = await conn.query(`SELECT * FROM \`${TABLE}\` WHERE idempotency_key = ? LIMIT 1`, [opts.idempotencyKey]);
       if (rows.length) { await conn.commit(); return rowToJob(rows[0]); }
     }
-    await conn.query(`INSERT INTO \`${TABLE}\` (id, kind, ref_id, payload, status, max_attempts, run_after, idempotency_key) VALUES (?, ?, ?, ?, 'queued', ?, ?, ?)`, [id, kind, refId, body, opts.maxAttempts || 3, runAfter, opts.idempotencyKey || null]);
+    await conn.query(`INSERT INTO \`${TABLE}\` (id, kind, ref_id, payload, status, max_attempts, run_after, idempotency_key) VALUES (?, ?, ?, ?, 'queued', ?, NOW(3) + INTERVAL ? MICROSECOND, ?)`, [id, kind, refId, body, opts.maxAttempts || 3, (opts.delayMs || 0) * 1000, opts.idempotencyKey || null]);
     await conn.commit();
   } catch (e) { try { await conn.rollback(); } catch {} throw e; } finally { conn.release(); }
   const [rows]: any = await p.query(`SELECT * FROM \`${TABLE}\` WHERE id = ?`, [id]);
