@@ -1,0 +1,11 @@
+{
+  "name": "abm-agent",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "containers": [{ "class_name": "AbmApp", "image": "../Dockerfile", "instance_type": "standard-1", "max_instances": 1 }],
+  "durable_objects": { "bindings": [{ "name": "ABM_APP", "class_name": "AbmApp" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AbmApp"] }],
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "vars": { "MYSQL_PORT": "4000", "MYSQL_SSL": "true", "MYSQL_DATABASE": "abm_agent" }
+}
