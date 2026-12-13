@@ -1,0 +1,13 @@
+{
+  "name": "mfilterit-abm-agent-launcher",
+  "private": true,
+  "description": "Launcher so npm commands work from the repository root. The app lives in ./app",
+  "scripts": {
+    "postinstall": "npm --prefix app install",
+    "dev": "node scripts/dev.mjs",
+    "update": "node scripts/update.mjs",
+    "start": "npm --prefix app start",
+    "build": "npm --prefix app run build",
+    "test": "npm --prefix app test"
+  }
+}

@@ -1,0 +1,14 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+
+# Local data stores: contain API keys and contact data, never commit
+.local_db_store.json
+.local_db_store.json.bak
+server.bundle.mjs
+.vercel
