@@ -107,7 +107,7 @@ const known = new Map<string, string>();        // collection -> table (created 
 const creating = new Map<string, Promise<string>>();
 
 function connOptions(): any {
-  const ssl = /^(1|true|yes|required)$/i.test(env('MYSQL_SSL', 'DB_SSL')) ? { rejectUnauthorized: true } : undefined;
+  const ssl = /^(1|true|yes|required)$/i.test(env('MYSQL_SSL', 'DB_SSL')) ? { rejectUnauthorized: true, minVersion: 'TLSv1.2' } : undefined; // TiDB Cloud needs TLS 1.2+
   // MySQL 8's default login (caching_sha2_password) needs the server's RSA key when TLS is off.
   // Fetching it is safe on this machine (127.0.0.1 / localhost); for remote servers use MYSQL_SSL=true
   // or set MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL=true on purpose.
@@ -167,7 +167,7 @@ async function ensureTable(collection: string, create: boolean): Promise<string 
         id VARCHAR(700) NOT NULL,
         data LONGTEXT NOT NULL,
         wrapped TINYINT(1) NOT NULL DEFAULT 0,
-        campaign_id VARCHAR(255) GENERATED ALWAYS AS (NULLIF(JSON_UNQUOTE(JSON_EXTRACT(data, '$.campaign_id')), 'null')) STORED,
+        campaign_id VARCHAR(255) GENERATED ALWAYS AS (CASE WHEN JSON_UNQUOTE(JSON_EXTRACT(data, '$.campaign_id')) = 'null' THEN NULL ELSE JSON_UNQUOTE(JSON_EXTRACT(data, '$.campaign_id')) END) STORED,
         created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
         updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
         PRIMARY KEY (id),

@@ -5,7 +5,7 @@
 // picked up again after JOB_STALE_MIN minutes.
 //
 // With MySQL configured, jobs live in the `abm_jobs` table (created with CREATE TABLE IF NOT EXISTS)
-// and are claimed with SELECT ... FOR UPDATE SKIP LOCKED, so two servers never run the same job.
+// and are claimed with a conditional UPDATE (works on MySQL and TiDB), so two servers never run the same job.
 // Without MySQL the queue runs jobs in this process (same behaviour as before the queue existed).
 import crypto from 'crypto';
 import { mysqlConfigured, mysqlPool } from './mysqlStore.js';
@@ -117,16 +117,16 @@ async function claim(): Promise<Job | null> {
   const p = await pool();
   // Recovery: jobs left "running" by a server that stopped go back to the queue.
   await p.query(`UPDATE \`${TABLE}\` SET status = 'queued', locked_at = NULL, locked_by = NULL, last_error = CONCAT(COALESCE(last_error, ''), ' [recovered after server stop]') WHERE status = 'running' AND locked_at < NOW(3) - INTERVAL ? MINUTE`, [STALE_MIN]);
-  const conn = await p.getConnection();
-  try {
-    await conn.beginTransaction();
-    const [rows]: any = await conn.query(`SELECT * FROM \`${TABLE}\` WHERE status = 'queued' AND run_after <= NOW(3) ORDER BY run_after, created_at LIMIT 1 FOR UPDATE SKIP LOCKED`);
-    if (!rows.length) { await conn.commit(); return null; }
-    await conn.query(`UPDATE \`${TABLE}\` SET status = 'running', attempts = attempts + 1, locked_at = NOW(3), locked_by = ? WHERE id = ?`, [workerId, rows[0].id]);
-    await conn.commit();
-    const job = rowToJob(rows[0]); job.status = 'running'; job.attempts += 1;
+  // Claim without SKIP LOCKED (TiDB does not support it): pick a few due jobs, then take one with a
+  // conditional UPDATE. Only one server's UPDATE can change status from 'queued', so a job never runs twice.
+  const [rows]: any = await p.query(`SELECT * FROM \`${TABLE}\` WHERE status = 'queued' AND run_after <= NOW(3) ORDER BY run_after, created_at LIMIT 5`);
+  for (const row of rows) {
+    const [r]: any = await p.query(`UPDATE \`${TABLE}\` SET status = 'running', attempts = attempts + 1, locked_at = NOW(3), locked_by = ? WHERE id = ? AND status = 'queued'`, [workerId, row.id]);
+    if (Number(r.affectedRows || 0) !== 1) continue; // another server took it
+    const job = rowToJob(row); job.status = 'running'; job.attempts += 1;
     return job;
-  } catch (e) { try { await conn.rollback(); } catch {} throw e; } finally { conn.release(); }
+  }
+  return null;
 }
 
 async function finish(job: Job, status: JobStatus, error: string | null, retryInMs?: number) {
