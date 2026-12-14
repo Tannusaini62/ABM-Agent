@@ -36,10 +36,10 @@ const fake = async (q: any) => { calls++; seenExclude.push(q.exclude.length); co
   return { companies: Array.from({ length: 15 }, (_, i) => ({ name: 'C' + (start + i), domain: `c${start + i}.com`, employees: 300 })), dropped: [], searches: 3, model: 'fake' }; };
 const many = await C.findManyCompanies({ products: [], industries: ['fintech'], geographies: ['UAE'], exclude: [], minEmployees: 100, target: 50 }, fake);
 assert(many.companies.length >= 50 && !many.short, `reaches 50 companies (got ${many.companies.length} in ${calls} searches)`);
-assert(seenExclude.slice(0, 3).every(n => n === 0) && seenExclude[3] === 45, 'first 3 searches run together, then top-ups leave out the 45 already found');
+assert(seenExclude.slice(0, 5).every(n => n === 0), 'first 5 searches run together with nothing left out');
 let dry = 0;
 const fewOnly = await C.findManyCompanies({ products: [], industries: ['x'], geographies: ['UAE'], exclude: [], minEmployees: 100, target: 50 }, async () => { dry++; return { companies: dry === 1 ? [{ name: 'Only', domain: 'only.com', employees: 150 }] : [], dropped: [], searches: 1, model: 'fake' }; });
-assert(fewOnly.companies.length === 1 && fewOnly.short && dry <= 5, `stops when nothing new is found and reports the shortfall (${dry} searches)`);
+assert(fewOnly.companies.length === 1 && fewOnly.short && dry <= 7, `stops when nothing new is found and reports the shortfall (${dry} searches)`);
 // OpenAI: sources come from web_search_call.action.sources and url_citation annotations.
 const oa = C.openAiSources({ output: [
   { type: 'web_search_call', action: { sources: [{ url: 'https://a.example.com/list' }, { url: 'https://b.example.com/x', title: 'B' }] } },

@@ -128,7 +128,7 @@ export async function findCompaniesWithClaude(q: { products: string[]; industrie
 export async function findCompaniesWithOpenAI(q: CompanyQuery) {
   if (!openAiCompaniesConfigured()) throw Object.assign(new Error('OpenAI is not connected (OPENAI_API_KEY is not set on the server).'), { code: 503 });
   // One try, at most 150 s (was 300 s with 2 silent retries, so a stuck search could hold the step ~15 min).
-  const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: Number(process.env.OPENAI_COMPANY_TIMEOUT_MS) || 150_000, maxRetries: 1 });
+  const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: Number(process.env.OPENAI_COMPANY_TIMEOUT_MS) || 120_000, maxRetries: 1 });
   const count = Math.max(1, Math.min(50, q.count));
   let r: any;
   try {
@@ -226,11 +226,13 @@ type FindFn = (q: FindQuery & { count: number; angle?: string }) => Promise<{ co
  * time from different angles; then top-up searches leave out what was already found. Honest about shortfalls.
  */
 export async function findManyCompanies(q: FindQuery & { target: number; timeBudgetMs?: number }, find: FindFn = findCompaniesWithAi) {
-  const started = Date.now(); const budget = q.timeBudgetMs ?? 240_000;
+  const started = Date.now(); const budget = q.timeBudgetMs ?? 150_000;
   const found = new Map<string, FoundCompany>(); const dropped: any[] = []; let searches = 0, rounds = 0; let model = companyProvider() === 'OpenAI' ? OPENAI_MODEL() : GEMINI_MODEL(); let provider = companyProvider() || 'AI';
   const add = (r: Awaited<ReturnType<FindFn>>) => { searches += r.searches; model = r.model || model; provider = r.provider || provider; dropped.push(...r.dropped); for (const c of r.companies) if (!found.has(c.domain) && !q.exclude.includes(c.domain)) found.set(c.domain, c); };
-  const per = Math.min(50, Math.max(20, Math.ceil(q.target / 2)));
-  const angles = ['the best-known and largest companies', 'established mid-sized companies', 'fast-growing or recently expanded companies'];
+  // Five small searches at the same time (was three big ones): each one does fewer web searches and answers
+  // sooner, so the first round finishes faster and usually already reaches the target.
+  const per = Math.min(50, Math.max(10, Math.ceil(q.target / 4) + 2));
+  const angles = ['the best-known and largest companies', 'established mid-sized companies', 'fast-growing or recently expanded companies', 'companies that advertise heavily online or run large apps or e-commerce sites', 'regional leaders and well-funded challengers'];
   const first = await Promise.allSettled(angles.map(angle => find({ ...q, count: per, angle, exclude: q.exclude })));
   rounds += angles.length;
   const errors: string[] = [];
@@ -238,10 +240,10 @@ export async function findManyCompanies(q: FindQuery & { target: number; timeBud
   let stale = 0;
   // Top-ups: two searches at the same time from different angles (were one at a time), leaving out what was found.
   // Stops when a pair finds nothing new (same as the old "two empty searches in a row").
-  const topUpAngles = ['companies not yet listed that advertise heavily online', 'regional leaders and well-funded challengers', 'listed or large private companies in these industries', 'companies with large apps or e-commerce sites'];
+  const topUpAngles = ['listed or large private companies in these industries', 'companies not yet listed that hire or expand in this region', 'subsidiaries of international groups operating in this region', 'companies recently in business news'];
   while (found.size < q.target && stale < 1 && rounds < 8 && Date.now() - started < budget) {
     const before = found.size; const exclude = [...q.exclude, ...found.keys()];
-    const count = Math.min(50, q.target - found.size + 10);
+    const count = Math.min(25, Math.ceil((q.target - found.size) / 2) + 5);
     const batch = await Promise.allSettled([0, 1].map(k => find({ ...q, count, angle: topUpAngles[(rounds + k) % topUpAngles.length], exclude })));
     for (const r of batch) r.status === 'fulfilled' ? add(r.value) : errors.push(String((r.reason as any)?.message || r.reason));
     rounds += 2; stale = found.size > before ? 0 : stale + 1;
