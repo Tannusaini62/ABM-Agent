@@ -148,7 +148,7 @@ import { uniquePeople, findSamePerson } from './src/server/dedupe.js';
 import { countedEvents } from './src/server/emailTracking.js';
 import { activityMiddleware, logActivity, listActivity } from './src/server/activityLog.js';
 import { registerEmailAiDesign } from './src/server/emailAiDesign.js';
-import { claudeConfigured, findCompaniesWithClaude, findManyCompanies } from './src/server/claudeCompanies.js';
+import { claudeConfigured, findCompaniesWithClaude, findManyCompanies, aiCompaniesConfigured, companyProvider } from './src/server/claudeCompanies.js';
 import { claudeOn, claudeGenerate, researchModel, fastModel, toGroundingCandidate } from './src/server/fastAi.js';
 import { registerImageStudioRoutes } from './src/server/imageStudio.js';
 import { renderEmailBanner } from './src/server/brandImages.js';
@@ -8907,7 +8907,7 @@ const abmWorkflow = createWorkflowEngine(dataStore as any, {
     return { text: res?.text || '', citations, provider: res?.provider, model: res?.model, fallback: !!res?.fallback, errors: res?.errors };
   },
   apolloOrgs: (f) => apolloSearchAccounts(f),
-  aiCompanies: { configured: claudeConfigured, find: (q) => findManyCompanies(q) },
+  aiCompanies: { configured: aiCompaniesConfigured, provider: companyProvider, find: (q) => findManyCompanies(q) },
   apolloPeople: (f) => apolloSearchPeople(f),
   apolloMatchPerson: async (apolloPersonId) => {
     if (!apolloApiKey) throw new Error('Apollo API key not configured');
@@ -9095,7 +9095,7 @@ registerCampaignHubRoutes(app, dataStore as any, { checkSummaries: () => ruleChe
 } });
 // AI ABM Manager → ICP → people → research → emails → send, on the same campaign records.
 registerCampaignFlowRoutes(app, dataStore as any, {
-  aiCompanies: { configured: claudeConfigured, find: (q) => findManyCompanies(q) },
+  aiCompanies: { configured: aiCompaniesConfigured, provider: companyProvider, find: (q) => findManyCompanies(q) },
   // LinkedIn lookup for a person named in the prompt: Claude with web search. Only a linkedin.com/in/ page counts.
   webLinkedIn: { configured: () => claudeOn(), find: async (q) => {
     const r = await claudeGenerate({ search: true, json: true, fast: false, maxSearches: 4, maxTokens: 1500,

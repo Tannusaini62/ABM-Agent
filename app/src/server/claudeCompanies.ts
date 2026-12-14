@@ -3,11 +3,25 @@
 // must come with a source page that Claude actually opened during this search; anything without a
 // matching source, or without a real website domain, is dropped. Nothing is invented.
 // Each company must also show its employee count with a page that states it (minimum set by the plan, 100+).
-// Env: ANTHROPIC_API_KEY (server only). Optional: ANTHROPIC_COMPANY_MODEL.
+// The same search can run on OpenAI (Responses API + web_search); its consulted pages are the sources.
+// Env (server only): OPENAI_API_KEY and/or ANTHROPIC_API_KEY. OpenAI is used first when its key is set.
+// Optional: COMPANY_SEARCH_PROVIDER=openai|claude to force one, OPENAI_COMPANY_MODEL, ANTHROPIC_COMPANY_MODEL.
 import Anthropic from '@anthropic-ai/sdk';
+import OpenAI from 'openai';
 
 export const claudeConfigured = () => !!process.env.ANTHROPIC_API_KEY;
+export const openAiCompaniesConfigured = () => !!process.env.OPENAI_API_KEY;
 const MODEL = () => process.env.ANTHROPIC_COMPANY_MODEL || 'claude-sonnet-5-5';
+const OPENAI_MODEL = () => process.env.OPENAI_COMPANY_MODEL || 'gpt-6.3-astra';
+
+/** Which AI finds companies: OpenAI when OPENAI_API_KEY is set, else Claude, else none. COMPANY_SEARCH_PROVIDER forces one. */
+export function companyProvider(): 'OpenAI' | 'Claude' | null {
+  const want = String(process.env.COMPANY_SEARCH_PROVIDER || '').toLowerCase();
+  if (want === 'claude' && claudeConfigured()) return 'Claude';
+  if (want === 'openai' && openAiCompaniesConfigured()) return 'OpenAI';
+  return openAiCompaniesConfigured() ? 'OpenAI' : claudeConfigured() ? 'Claude' : null;
+}
+export const aiCompaniesConfigured = () => !!companyProvider();
 
 export interface FoundCompany { name: string; domain: string; website: string; country: string | null; industry: string | null; reason: string | null; source_url: string; source_title: string | null; employees: number | null; employee_source_url: string | null; employee_source_title: string | null }
 
@@ -60,11 +74,8 @@ export function parseCompanyJson(text: string): any[] {
   try { const v = JSON.parse(body.slice(a, b + 1)); return Array.isArray(v) ? v : []; } catch { return []; }
 }
 
-export async function findCompaniesWithClaude(q: { products: string[]; industries: string[]; geographies: string[]; count: number; exclude: string[]; about?: string; minEmployees?: number; angle?: string }) {
-  if (!claudeConfigured()) throw Object.assign(new Error('Claude is not connected (ANTHROPIC_API_KEY is not set on the server).'), { code: 503 });
-  const client = new Anthropic();
-  const count = Math.max(1, Math.min(50, q.count));
-  const prompt = `Find ${count} real companies that are a good fit to buy this product from mFilterIt.
+type CompanyQuery = { products: string[]; industries: string[]; geographies: string[]; count: number; exclude: string[]; about?: string; minEmployees?: number; angle?: string };
+const companyPrompt = (q: CompanyQuery, count: number) => `Find ${count} real companies that are a good fit to buy this product from mFilterIt.
 
 Product(s): ${q.products.join(', ') || 'not set'}
 ${q.about ? `What the product does: ${q.about}\n` : ''}Industries: ${q.industries.join(', ') || 'any'}
@@ -79,6 +90,12 @@ ${q.minEmployees ? `- "employees" is the employee count stated on a page you fou
 
 Reply with only a JSON array, no other text:
 [{"name":"","domain":"","country":"","industry":"","reason":"one short line on why it fits","source_url":"",${q.minEmployees ? '"employees":0,"employee_source_url":"",' : ''}}]`.replace(',}]', '}]');
+
+export async function findCompaniesWithClaude(q: { products: string[]; industries: string[]; geographies: string[]; count: number; exclude: string[]; about?: string; minEmployees?: number; angle?: string }) {
+  if (!claudeConfigured()) throw Object.assign(new Error('Claude is not connected (ANTHROPIC_API_KEY is not set on the server).'), { code: 503 });
+  const client = new Anthropic();
+  const count = Math.max(1, Math.min(50, q.count));
+  const prompt = companyPrompt(q, count);
 
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: 'user', content: prompt }];
   const sources: { url: string; title: string | null }[] = []; let text = ''; let searches = 0;
@@ -104,20 +121,66 @@ Reply with only a JSON array, no other text:
   }
   const raw = parseCompanyJson(text);
   const { companies, dropped } = filterCompanies(raw, sources, { exclude: q.exclude, max: count, minEmployees: q.minEmployees });
-  return { companies, dropped, searches, model: MODEL() };
+  return { companies, dropped, searches, model: MODEL(), provider: 'Claude' };
+}
+
+/** Same search on OpenAI: Responses API with web_search. Sources = every page the search consulted plus cited pages. */
+export async function findCompaniesWithOpenAI(q: CompanyQuery) {
+  if (!openAiCompaniesConfigured()) throw Object.assign(new Error('OpenAI is not connected (OPENAI_API_KEY is not set on the server).'), { code: 503 });
+  const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 300_000 });
+  const count = Math.max(1, Math.min(50, q.count));
+  let r: any;
+  try {
+    r = await client.responses.create({
+      model: OPENAI_MODEL(),
+      tools: [{ type: 'web_search' } as any],
+      include: ['web_search_call.action.sources'] as any,
+      reasoning: { effort: (process.env.OPENAI_COMPANY_EFFORT || 'low') as any },
+      max_output_tokens: 16000,
+      input: companyPrompt(q, count),
+    } as any);
+  } catch (e: any) {
+    throw Object.assign(new Error(`OpenAI company search failed: ${String(e?.message || e).replace(/\s+/g, ' ').slice(0, 300)}`), { code: e?.status === 401 ? 503 : 502 });
+  }
+  const { sources, searches } = openAiSources(r);
+  const raw = parseCompanyJson(String(r?.output_text || ''));
+  const { companies, dropped } = filterCompanies(raw, sources, { exclude: q.exclude, max: count, minEmployees: q.minEmployees });
+  return { companies, dropped, searches, model: String(r?.model || OPENAI_MODEL()), provider: 'OpenAI' };
+}
+
+/** Pages from an OpenAI Responses result: web_search_call sources and url_citation annotations. Pure (tested). */
+export function openAiSources(r: any) {
+  const sources: { url: string; title: string | null }[] = []; let searches = 0;
+  for (const o of r?.output || []) {
+    if (o?.type === 'web_search_call') {
+      searches++;
+      for (const x of o?.action?.sources || []) if (x?.url) sources.push({ url: x.url, title: x.title || null });
+    } else if (o?.type === 'message') {
+      for (const c of o.content || []) for (const a of c?.annotations || []) if (a?.type === 'url_citation' && a.url) sources.push({ url: a.url, title: a.title || null });
+    }
+  }
+  return { sources, searches };
+}
+
+/** The configured provider's single search (OpenAI first, then Claude). */
+export function findCompaniesWithAi(q: CompanyQuery) {
+  const p = companyProvider();
+  if (p === 'OpenAI') return findCompaniesWithOpenAI(q);
+  if (p === 'Claude') return findCompaniesWithClaude(q);
+  return Promise.reject(Object.assign(new Error('No AI is connected for company search. Add OPENAI_API_KEY (or ANTHROPIC_API_KEY) to app/.env and restart.'), { code: 503 }));
 }
 
 type FindQuery = { products: string[]; industries: string[]; geographies: string[]; exclude: string[]; about?: string; minEmployees?: number };
-type FindFn = (q: FindQuery & { count: number; angle?: string }) => Promise<{ companies: FoundCompany[]; dropped: any[]; searches: number; model: string }>;
+type FindFn = (q: FindQuery & { count: number; angle?: string }) => Promise<{ companies: FoundCompany[]; dropped: any[]; searches: number; model: string; provider?: string }>;
 /**
  * Keeps searching until `target` companies qualify (real website, source page, employee count >= minimum
  * shown on a page from the search), or the search stops finding new ones. First 3 searches run at the same
  * time from different angles; then top-up searches leave out what was already found. Honest about shortfalls.
  */
-export async function findManyCompanies(q: FindQuery & { target: number; timeBudgetMs?: number }, find: FindFn = findCompaniesWithClaude) {
+export async function findManyCompanies(q: FindQuery & { target: number; timeBudgetMs?: number }, find: FindFn = findCompaniesWithAi) {
   const started = Date.now(); const budget = q.timeBudgetMs ?? 240_000;
-  const found = new Map<string, FoundCompany>(); const dropped: any[] = []; let searches = 0, rounds = 0; let model = MODEL();
-  const add = (r: Awaited<ReturnType<FindFn>>) => { searches += r.searches; model = r.model || model; dropped.push(...r.dropped); for (const c of r.companies) if (!found.has(c.domain) && !q.exclude.includes(c.domain)) found.set(c.domain, c); };
+  const found = new Map<string, FoundCompany>(); const dropped: any[] = []; let searches = 0, rounds = 0; let model = companyProvider() === 'OpenAI' ? OPENAI_MODEL() : MODEL(); let provider = companyProvider() || 'AI';
+  const add = (r: Awaited<ReturnType<FindFn>>) => { searches += r.searches; model = r.model || model; provider = r.provider || provider; dropped.push(...r.dropped); for (const c of r.companies) if (!found.has(c.domain) && !q.exclude.includes(c.domain)) found.set(c.domain, c); };
   const per = Math.min(50, Math.max(20, Math.ceil(q.target / 2)));
   const angles = ['the best-known and largest companies', 'established mid-sized companies', 'fast-growing or recently expanded companies'];
   const first = await Promise.allSettled(angles.map(angle => find({ ...q, count: per, angle, exclude: q.exclude })));
@@ -132,5 +195,5 @@ export async function findManyCompanies(q: FindQuery & { target: number; timeBud
     rounds++; stale = found.size > before ? 0 : stale + 1;
   }
   if (!found.size && errors.length) throw Object.assign(new Error(errors[0]), { code: 502 });
-  return { companies: [...found.values()].slice(0, Math.max(q.target, found.size)), dropped, searches, rounds, model, target: q.target, short: found.size < q.target };
+  return { companies: [...found.values()].slice(0, Math.max(q.target, found.size)), dropped, searches, rounds, model, provider, target: q.target, short: found.size < q.target };
 }

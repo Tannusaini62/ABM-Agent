@@ -16,7 +16,7 @@ export interface WorkflowDeps {
   ai: (prompt: string, opts: { search: boolean; json: boolean; geography?: string }) => Promise<AiResult>;
   apolloOrgs: (filters: any) => Promise<any>;
   /** Claude company search (no Apollo credits); used for company discovery when set. */
-  aiCompanies?: { configured: () => boolean; find: (q: { products: string[]; industries: string[]; geographies: string[]; target: number; minEmployees: number; exclude: string[] }) => Promise<{ companies: any[]; dropped: any[]; searches: number; model: string; short?: boolean }> };
+  aiCompanies?: { configured: () => boolean; provider?: () => string | null; find: (q: { products: string[]; industries: string[]; geographies: string[]; target: number; minEmployees: number; exclude: string[] }) => Promise<{ companies: any[]; dropped: any[]; searches: number; model: string; provider?: string; short?: boolean }> };
   apolloPeople: (filters: any) => Promise<any>;
   apolloMatchPerson: (apolloPersonId: string) => Promise<any>;
   kbSearch: (q: string, opts: { limit?: number; solution?: string }) => Promise<any[]>;
@@ -163,13 +163,13 @@ Give 2-5 segments and classify each. The top-level filters must describe the TAR
 
   const companies = async (w: WorkflowRun) => {
     const icpOut = out(w, 'icp');
-    // Claude web search first: at least 50 companies with 100+ employees, no Apollo credits.
+    // AI web search first (OpenAI, or Claude): at least 50 companies with 100+ employees, no Apollo credits.
     if (deps.aiCompanies?.configured()) {
       const r = await deps.aiCompanies.find({ products: [], industries: icpOut.industries || [], geographies: icpOut.geographies?.length ? icpOut.geographies : [w.geography], target: MIN_COMPANIES, minEmployees: MIN_EMPLOYEES, exclude: [] });
       const orgs = r.companies.map((c: any) => ({ apollo_id: null, name: c.name, website: c.website, domain: c.domain, industry: c.industry, location: c.country, employees: c.employees,
-        linkedin_url: null, description: c.reason, source: 'Claude web search', source_url: c.source_url, employee_source_url: c.employee_source_url }));
-      if (!orgs.length) throw new Error(`Claude found no companies with ${MIN_EMPLOYEES}+ employees and a source for this ICP. Widen the ICP industries or region and retry.`);
-      return { companies: orgs, found_by: 'Claude', target: MIN_COMPANIES, short: orgs.length < MIN_COMPANIES, selected: [] as string[] };
+        linkedin_url: null, description: c.reason, source: `${r.provider || 'AI'} web search`, source_url: c.source_url, employee_source_url: c.employee_source_url }));
+      if (!orgs.length) throw new Error(`${r.provider || 'AI'} found no companies with ${MIN_EMPLOYEES}+ employees and a source for this ICP. Widen the ICP industries or region and retry.`);
+      return { companies: orgs, found_by: r.provider || 'AI', target: MIN_COMPANIES, short: orgs.length < MIN_COMPANIES, selected: [] as string[] };
     }
     const res = await deps.apolloOrgs({
       industry: (icpOut.industries || [])[0] || '', industries: icpOut.industries || [], keyword: (icpOut.keywords || []).slice(0, 3).join(' '),
@@ -183,7 +183,7 @@ Give 2-5 segments and classify each. The top-level filters must describe the TAR
       employees: o.estimated_num_employees ?? o.employee_count ?? null, linkedin_url: o.linkedin_url || null,
       description: o.short_description || o.description || null, source: 'Apollo organization search'
     })).filter((o: any) => o.name);
-    if (!orgs.length) throw new Error(res.notice || res.error_message || 'Claude is not connected (ANTHROPIC_API_KEY), so Apollo was searched instead, and Apollo found no companies for this ICP. Connect Claude, widen the ICP industries or region, or name the companies in the prompt, then retry.');
+    if (!orgs.length) throw new Error(res.notice || res.error_message || 'No AI is connected for company search (add OPENAI_API_KEY to app/.env and restart), so Apollo was searched instead, and Apollo found no companies for this ICP. Add the key, widen the ICP industries or region, or name the companies in the prompt, then retry.');
     return { companies: orgs, apollo_total: res.pagination?.total_entries ?? res.total_organizations ?? orgs.length, selected: [] as string[] };
   };
 
