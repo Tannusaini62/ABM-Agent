@@ -3,23 +3,23 @@
 // must come with a source page that Claude actually opened during this search; anything without a
 // matching source, or without a real website domain, is dropped. Nothing is invented.
 // Each company must also show its employee count with a page that states it (minimum set by the plan, 100+).
-// The same search can run on OpenAI (Responses API + web_search); its consulted pages are the sources.
-// Env (server only): OPENAI_API_KEY and/or ANTHROPIC_API_KEY. OpenAI is used first when its key is set.
-// Optional: COMPANY_SEARCH_PROVIDER=openai|claude to force one, OPENAI_COMPANY_MODEL, ANTHROPIC_COMPANY_MODEL.
+// Campaign company search runs on OpenAI (Responses API + web_search; its consulted pages are the sources),
+// with Gemini + Google Search as the fallback. Claude is never used for company search.
+// Env (server only): OPENAI_API_KEY, GEMINI_API_KEY. Optional: OPENAI_COMPANY_MODEL, GEMINI_COMPANY_MODEL.
 import Anthropic from '@anthropic-ai/sdk';
 import OpenAI from 'openai';
+import { GoogleGenAI } from '@google/genai';
 
 export const claudeConfigured = () => !!process.env.ANTHROPIC_API_KEY;
 export const openAiCompaniesConfigured = () => !!process.env.OPENAI_API_KEY;
 const MODEL = () => process.env.ANTHROPIC_COMPANY_MODEL || 'claude-sonnet-5-5';
 const OPENAI_MODEL = () => process.env.OPENAI_COMPANY_MODEL || 'gpt-6.3-astra';
+export const geminiCompaniesConfigured = () => !!process.env.GEMINI_API_KEY;
+const GEMINI_MODEL = () => process.env.GEMINI_COMPANY_MODEL || process.env.GEMINI_MODEL || 'gemini-3.8-flash';
 
-/** Which AI finds companies: OpenAI when OPENAI_API_KEY is set, else Claude, else none. COMPANY_SEARCH_PROVIDER forces one. */
-export function companyProvider(): 'OpenAI' | 'Claude' | null {
-  const want = String(process.env.COMPANY_SEARCH_PROVIDER || '').toLowerCase();
-  if (want === 'claude' && claudeConfigured()) return 'Claude';
-  if (want === 'openai' && openAiCompaniesConfigured()) return 'OpenAI';
-  return openAiCompaniesConfigured() ? 'OpenAI' : claudeConfigured() ? 'Claude' : null;
+/** Which AI finds companies first: OpenAI when OPENAI_API_KEY is set, else Gemini, else none. Never Claude. */
+export function companyProvider(): 'OpenAI' | 'Gemini' | null {
+  return openAiCompaniesConfigured() ? 'OpenAI' : geminiCompaniesConfigured() ? 'Gemini' : null;
 }
 export const aiCompaniesConfigured = () => !!companyProvider();
 
@@ -162,12 +162,54 @@ export function openAiSources(r: any) {
   return { sources, searches };
 }
 
-/** The configured provider's single search (OpenAI first, then Claude). */
-export function findCompaniesWithAi(q: CompanyQuery) {
-  const p = companyProvider();
-  if (p === 'OpenAI') return findCompaniesWithOpenAI(q);
-  if (p === 'Claude') return findCompaniesWithClaude(q);
-  return Promise.reject(Object.assign(new Error('No AI is connected for company search. Add OPENAI_API_KEY (or ANTHROPIC_API_KEY) to app/.env and restart.'), { code: 503 }));
+/** Same search on Gemini with Google Search. Gemini's grounding links are redirect URLs, so a company's page counts
+ *  when its website (domain) is one of the sites Google Search returned for this answer. */
+export async function findCompaniesWithGemini(q: CompanyQuery) {
+  if (!geminiCompaniesConfigured()) throw Object.assign(new Error('Gemini is not connected (GEMINI_API_KEY is not set on the server).'), { code: 503 });
+  const client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+  const count = Math.max(1, Math.min(50, q.count));
+  let r: any;
+  try {
+    r = await client.models.generateContent({ model: GEMINI_MODEL(), contents: companyPrompt(q, count), config: { tools: [{ googleSearch: {} }] } } as any);
+  } catch (e: any) {
+    throw Object.assign(new Error(`Gemini company search failed: ${String(e?.message || e).replace(/\s+/g, ' ').slice(0, 300)}`), { code: 502 });
+  }
+  const cand = r?.candidates?.[0];
+  const raw = parseCompanyJson(String(r?.text || ''));
+  const sources = geminiSources(cand?.groundingMetadata, raw);
+  const searches = Math.max(1, (cand?.groundingMetadata?.webSearchQueries || []).length);
+  const { companies, dropped } = filterCompanies(raw, sources, { exclude: q.exclude, max: count, minEmployees: q.minEmployees });
+  return { companies, dropped, searches, model: GEMINI_MODEL(), provider: 'Gemini' };
+}
+
+const hostOf = (u: any) => { try { return new URL(String(u)).hostname.replace(/^www\./, '').toLowerCase(); } catch { return ''; } };
+/** Pages Gemini's Google Search returned: the sites (domains) of its grounding chunks; a page the model names counts
+ *  only when its site is one of them. Pure (tested). */
+export function geminiSources(meta: any, raw: any[]) {
+  const sites = new Set<string>(); const titles = new Map<string, string | null>();
+  for (const ch of meta?.groundingChunks || []) {
+    const w = ch?.web || {}; const uriHost = hostOf(w.uri);
+    const site = String(w.domain || (/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(String(w.title || '')) ? w.title : '') || (uriHost && !/vertexaisearch|googleapis|google\.com$/.test(uriHost) ? uriHost : '')).replace(/^www\./, '').toLowerCase();
+    if (site) { sites.add(site); titles.set(site, w.title || null); }
+  }
+  const out: { url: string; title: string | null }[] = [];
+  for (const c of Array.isArray(raw) ? raw : []) for (const u of [c?.source_url, c?.employee_source_url]) {
+    const h = hostOf(u); if (h && sites.has(h)) out.push({ url: String(u), title: titles.get(h) || null });
+  }
+  return out;
+}
+
+/** One company search: OpenAI first, Gemini if OpenAI is not set or fails. Never Claude. */
+export async function findCompaniesWithAi(q: CompanyQuery) {
+  const errs: string[] = [];
+  if (openAiCompaniesConfigured()) {
+    try { return await findCompaniesWithOpenAI(q); } catch (e: any) { errs.push(String(e?.message || e)); if (!geminiCompaniesConfigured()) throw e; }
+  }
+  if (geminiCompaniesConfigured()) {
+    try { return await findCompaniesWithGemini(q); }
+    catch (e: any) { throw Object.assign(new Error([...errs, String(e?.message || e)].join(' | Then: ')), { code: e?.code || 502 }); }
+  }
+  throw Object.assign(new Error('No AI is connected for company search. Add OPENAI_API_KEY (or GEMINI_API_KEY) to app/.env and restart.'), { code: 503 });
 }
 
 type FindQuery = { products: string[]; industries: string[]; geographies: string[]; exclude: string[]; about?: string; minEmployees?: number };
@@ -179,7 +221,7 @@ type FindFn = (q: FindQuery & { count: number; angle?: string }) => Promise<{ co
  */
 export async function findManyCompanies(q: FindQuery & { target: number; timeBudgetMs?: number }, find: FindFn = findCompaniesWithAi) {
   const started = Date.now(); const budget = q.timeBudgetMs ?? 240_000;
-  const found = new Map<string, FoundCompany>(); const dropped: any[] = []; let searches = 0, rounds = 0; let model = companyProvider() === 'OpenAI' ? OPENAI_MODEL() : MODEL(); let provider = companyProvider() || 'AI';
+  const found = new Map<string, FoundCompany>(); const dropped: any[] = []; let searches = 0, rounds = 0; let model = companyProvider() === 'OpenAI' ? OPENAI_MODEL() : GEMINI_MODEL(); let provider = companyProvider() || 'AI';
   const add = (r: Awaited<ReturnType<FindFn>>) => { searches += r.searches; model = r.model || model; provider = r.provider || provider; dropped.push(...r.dropped); for (const c of r.companies) if (!found.has(c.domain) && !q.exclude.includes(c.domain)) found.set(c.domain, c); };
   const per = Math.min(50, Math.max(20, Math.ceil(q.target / 2)));
   const angles = ['the best-known and largest companies', 'established mid-sized companies', 'fast-growing or recently expanded companies'];

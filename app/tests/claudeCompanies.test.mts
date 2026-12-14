@@ -47,13 +47,14 @@ const oa = C.openAiSources({ output: [
   { type: 'message', content: [{ type: 'output_text', annotations: [{ type: 'url_citation', url: 'https://c.example.com/y', title: 'C' }] }] }] });
 assert(oa.searches === 2 && oa.sources.length === 3 && oa.sources[2].title === 'C', 'reads OpenAI search sources and citations');
 const env = { ...process.env };
-process.env.OPENAI_API_KEY = 'x'; process.env.ANTHROPIC_API_KEY = 'y'; delete process.env.COMPANY_SEARCH_PROVIDER;
+process.env.OPENAI_API_KEY = 'x'; process.env.GEMINI_API_KEY = 'g'; process.env.ANTHROPIC_API_KEY = 'y';
 assert(C.companyProvider() === 'OpenAI', 'OpenAI is used first when its key is set');
-process.env.COMPANY_SEARCH_PROVIDER = 'claude';
-assert(C.companyProvider() === 'Claude', 'COMPANY_SEARCH_PROVIDER=claude forces Claude');
-delete process.env.OPENAI_API_KEY; delete process.env.COMPANY_SEARCH_PROVIDER;
-assert(C.companyProvider() === 'Claude', 'Claude when only its key is set');
-delete process.env.ANTHROPIC_API_KEY;
-assert(C.companyProvider() === null && !C.aiCompaniesConfigured(), 'nothing when no key is set');
+delete process.env.OPENAI_API_KEY;
+assert(C.companyProvider() === 'Gemini', 'Gemini when OpenAI is not set, even with a Claude key');
+delete process.env.GEMINI_API_KEY;
+assert(C.companyProvider() === null && !C.aiCompaniesConfigured(), 'never Claude: nothing when only a Claude key is set');
+const gs = C.geminiSources({ groundingChunks: [{ web: { uri: 'https://vertexaisearch.cloud.google.com/grounding-api-redirect/abc', title: 'news.example.com' } }, { web: { uri: 'https://vertexaisearch.cloud.google.com/x', domain: 'linkedin.com', title: 'LinkedIn' } }] },
+  [{ source_url: 'https://news.example.com/top', employee_source_url: 'https://www.linkedin.com/company/acme' }, { source_url: 'https://made-up.example.org/x' }]);
+assert(gs.length === 2 && gs[0].url === 'https://news.example.com/top' && gs[1].url.includes('linkedin.com'), 'Gemini: a page counts only when its site came back from Google Search');
 Object.assign(process.env, env);
 console.log('all Claude company tests passed');
