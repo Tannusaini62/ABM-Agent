@@ -3163,6 +3163,7 @@ const GEMINI_CANDIDATE_MODELS = [
 ];
 let googleSearchQuotaExhausted = false;
 const exhaustedGeminiModels = new Set<string>();
+const noThinkingModels = new Set<string>();
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -3392,6 +3393,9 @@ TRUSTWORTHY RESEARCH RULES:
         model,
         config: params.config ? { ...params.config } : undefined,
       };
+      // Low thinking on Flash models: much faster answers (GEMINI_THINKING=off to disable, or minimal/low/medium/high).
+      const thinking = String(process.env.GEMINI_THINKING || 'low');
+      if (thinking !== 'off' && /flash/.test(model) && !noThinkingModels.has(model)) callParams.config = { ...(callParams.config || {}), thinkingConfig: { thinkingLevel: thinking } };
 
       if (callParams.config?.tools?.some((t: any) => t.googleSearch) && callParams.config.responseMimeType) {
         delete callParams.config.responseMimeType;
@@ -3415,6 +3419,8 @@ TRUSTWORTHY RESEARCH RULES:
           };
         } catch (err: any) {
           lastError = err;
+          // Model does not accept the thinking setting: retry this model without it.
+          if (callParams.config?.thinkingConfig && /thinking/i.test(String(err?.message || ''))) { noThinkingModels.add(model); delete callParams.config.thinkingConfig; attempt--; continue; }
           noteAiError(`Gemini ${model}${isWebResearch ? ' (with Google Search)' : ''}: ${err?.status || ''} ${String(err?.message || err?.error?.message || err).replace(/\s+/g, ' ')}`);
           const errMsg = `${err?.message || ''} ${err?.status || ''} ${err?.error?.message || ''}`.toLowerCase();
 
@@ -3449,7 +3455,7 @@ TRUSTWORTHY RESEARCH RULES:
       }
     }
 
-    if (isWebResearch) {
+    if (isWebResearch && process.env.GEMINI_NO_SEARCH_FALLBACK === '1') {
       const fallbackParams = {
         ...params,
         config: params.config ? { ...params.config } : {}
@@ -8905,7 +8911,7 @@ const abmWorkflow = createWorkflowEngine(dataStore as any, {
   isTemporary: (e) => !/not set|not configured|missing/i.test(String(e?.message || '')) && (isTemporaryError(e) || /AI unavailable/i.test(String(e?.message || ''))),
   ai: async (prompt, opts) => {
     const res: any = await callGemini({
-      ...((opts as any).writing ? { model: process.env.EMAIL_GEMINI_MODEL || 'gemini-3.1-pro-preview' } : {}),
+      ...((opts as any).writing ? { model: process.env.EMAIL_GEMINI_MODEL || 'gemini-3.8-flash' } : {}),
       contents: prompt, geography: opts.geography,
       config: {
         systemInstruction: 'You are a research analyst for mFilterIt. Use only information you retrieved. Return JSON only.',
