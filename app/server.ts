@@ -9899,6 +9899,8 @@ app.get('/api/health/ai', async (req: Request, res: Response) => {
   };
   // Claude is used first for research and planning when ANTHROPIC_API_KEY is set.
   out.claude = { key_present: claudeOn(), research_model: researchModel(), plan_model: fastModel(), used_first: claudeOn() };
+  // Campaign company search (step 3): OpenAI first, Gemini fallback, never Claude.
+  out.company_search = { first: companyProvider(), openai: !!process.env.OPENAI_API_KEY, gemini_fallback: !!process.env.GEMINI_API_KEY };
   if (claudeOn() && req.query.claude !== '0') {
     try { const t0 = Date.now(); const r = await withTimeout(claudeGenerate({ prompt: 'Reply with the word OK.', fast: true, maxTokens: 2000 }), 30000, 'Claude test timed out after 30s'); out.claude.test_call = { ok: true, model: r.model, ms: Date.now() - t0 }; }
     catch (e: any) { out.claude.test_call = { ok: false, error: String(e?.message || e).slice(0, 200) }; }
