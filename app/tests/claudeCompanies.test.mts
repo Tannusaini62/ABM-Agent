@@ -40,4 +40,20 @@ assert(seenExclude.slice(0, 3).every(n => n === 0) && seenExclude[3] === 45, 'fi
 let dry = 0;
 const fewOnly = await C.findManyCompanies({ products: [], industries: ['x'], geographies: ['UAE'], exclude: [], minEmployees: 100, target: 50 }, async () => { dry++; return { companies: dry === 1 ? [{ name: 'Only', domain: 'only.com', employees: 150 }] : [], dropped: [], searches: 1, model: 'fake' }; });
 assert(fewOnly.companies.length === 1 && fewOnly.short && dry <= 5, `stops when nothing new is found and reports the shortfall (${dry} searches)`);
+// OpenAI: sources come from web_search_call.action.sources and url_citation annotations.
+const oa = C.openAiSources({ output: [
+  { type: 'web_search_call', action: { sources: [{ url: 'https://a.example.com/list' }, { url: 'https://b.example.com/x', title: 'B' }] } },
+  { type: 'web_search_call', action: {} },
+  { type: 'message', content: [{ type: 'output_text', annotations: [{ type: 'url_citation', url: 'https://c.example.com/y', title: 'C' }] }] }] });
+assert(oa.searches === 2 && oa.sources.length === 3 && oa.sources[2].title === 'C', 'reads OpenAI search sources and citations');
+const env = { ...process.env };
+process.env.OPENAI_API_KEY = 'x'; process.env.ANTHROPIC_API_KEY = 'y'; delete process.env.COMPANY_SEARCH_PROVIDER;
+assert(C.companyProvider() === 'OpenAI', 'OpenAI is used first when its key is set');
+process.env.COMPANY_SEARCH_PROVIDER = 'claude';
+assert(C.companyProvider() === 'Claude', 'COMPANY_SEARCH_PROVIDER=claude forces Claude');
+delete process.env.OPENAI_API_KEY; delete process.env.COMPANY_SEARCH_PROVIDER;
+assert(C.companyProvider() === 'Claude', 'Claude when only its key is set');
+delete process.env.ANTHROPIC_API_KEY;
+assert(C.companyProvider() === null && !C.aiCompaniesConfigured(), 'nothing when no key is set');
+Object.assign(process.env, env);
 console.log('all Claude company tests passed');

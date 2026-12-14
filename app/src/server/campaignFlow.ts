@@ -128,7 +128,7 @@ export interface FlowDeps {
   log?: (action: string, details: string) => Promise<void>;
   /** Claude + web search company finder (real companies with a source page). */
   /** Claude company search (no Apollo credits). Keeps searching until `target` companies with `minEmployees`+ employees qualify. */
-  aiCompanies?: { configured: () => boolean; find: (q: { products: string[]; industries: string[]; geographies: string[]; target: number; minEmployees: number; exclude: string[] }) => Promise<{ companies: any[]; dropped: any[]; searches: number; model: string; short?: boolean }> };
+  aiCompanies?: { configured: () => boolean; provider?: () => string | null; find: (q: { products: string[]; industries: string[]; geographies: string[]; target: number; minEmployees: number; exclude: string[] }) => Promise<{ companies: any[]; dropped: any[]; searches: number; model: string; provider?: string; short?: boolean }> };
   /** LinkedIn lookup on the web (Claude web search) for people named in the prompt, when Apollo has nothing. */
   webLinkedIn?: { configured: () => boolean; find: (q: { full_name: string; email: string | null; company: string | null; job_title: string | null }) => Promise<{ linkedin_url: string | null; headline: string | null; job_title: string | null; company: string | null; company_about: string | null; source_url: string | null }> };
   /** Called after each step finishes (used to run the rule check). */
@@ -194,7 +194,7 @@ export function registerCampaignFlowRoutes(app: Express, store: Store, deps: Flo
           failed: drafts.filter(d => d.send_status === 'failed').length, no_email: drafts.filter(d => !d.to_email).length },
         company_target: (plan.named_companies || []).length ? plan.named_companies.length : Math.max(MIN_COMPANIES, Number(plan.company_count) || MIN_COMPANIES), min_employees: minEmployeesFrom(plan.company_size),
         credits: { budget: plan.apollo_credit_budget ?? null, used: Number(plan.apollo_credits_used || 0), left: creditsLeft(plan) },
-        apollo: deps.apolloConfigured(), claude: !!deps.aiCompanies?.configured(),
+        apollo: deps.apolloConfigured(), claude: !!deps.aiCompanies?.configured(), company_ai: deps.aiCompanies?.provider?.() || null,
         rows: active.map(p => { const d: any = dmap.get(p.id); return {
           id: p.id, first_name: p.first_name || null, last_name: p.last_name || null, full_name: p.full_name, title: p.current_job_title, matched_icp_title: p.matched_icp_title || null,
           headline: p.linkedin_headline || null, linkedin_url: p.professional_profile_url || null, company: p.company_name, company_about: p.company_about || null,
@@ -210,7 +210,7 @@ export function registerCampaignFlowRoutes(app: Express, store: Store, deps: Flo
   app.post('/api/abm-manager/plans/:id/flow/companies-ai', async (req, res) => {
     try {
       const plan = await loadPlan(req.params.id); const cid = plan.campaign_id;
-      if (!deps.aiCompanies?.configured()) throw err(503, 'Claude is not connected (ANTHROPIC_API_KEY is not set on the server).');
+      if (!deps.aiCompanies?.configured()) throw err(503, 'No AI is connected for company search. Add OPENAI_API_KEY (or ANTHROPIC_API_KEY) to app/.env and restart.');
       const target = Math.max(MIN_COMPANIES, Math.min(200, Number(req.body?.count) || Number(plan.company_count) || MIN_COMPANIES));
       const minEmployees = minEmployeesFrom(plan.company_size);
       const accounts = await store.getCollection<any>('target_accounts');
@@ -224,17 +224,17 @@ export function registerCampaignFlowRoutes(app: Express, store: Store, deps: Flo
         const id = 'acc_web_' + c.domain.replace(/[^a-z0-9]+/g, '_');
         if (existing.has(id)) continue;
         await deps.upsert('target_accounts', { id, campaign_id: cid, icp_id: 'icp_' + cid, company_name: c.name, official_domain: c.domain, website: c.website,
-          industry: c.industry, country: c.country, location: c.country, source: 'Claude web search (AI ABM Manager)', found_by: 'Claude', source_url: c.source_url, source_title: c.source_title,
+          industry: c.industry, country: c.country, location: c.country, source: `${r.provider || 'AI'} web search (AI ABM Manager)`, found_by: r.provider || 'AI', source_url: c.source_url, source_title: c.source_title,
           employee_count: c.employees ?? null, company_size: c.employees ?? null, employee_source_url: c.employee_source_url || null, employee_source_title: c.employee_source_title || null,
           fit_reason: c.reason, from_company_list: true, selection_status: 'REVIEW', status: 'DISCOVERED' });
         added++;
       }
       const total = mine.length + added;
-      deps.afterStep?.(cid, 'companies'); deps.log?.('Campaign flow: companies found by Claude', `${cid}: ${added} companies with ${minEmployees}+ employees (${r.searches} web searches, ${r.model})`).catch(() => {});
+      deps.afterStep?.(cid, 'companies'); deps.log?.(`Campaign flow: companies found by ${r.provider || 'AI'}`, `${cid}: ${added} companies with ${minEmployees}+ employees (${r.searches} web searches, ${r.model})`).catch(() => {});
       res.json({ added, total, target, min_employees: minEmployees, dropped: r.dropped, searches: r.searches,
         note: total >= target ? null : added
           ? `Found ${total} of ${target} companies with ${minEmployees}+ employees and a page showing it. Press "Find with Claude" again to search more, or widen the industries or region.`
-          : `Claude found no new companies with ${minEmployees}+ employees and a page showing it for these industries and this region. Widen the industries or region in the plan.` });
+          : `${r.provider || 'AI'} found no new companies with ${minEmployees}+ employees and a page showing it for these industries and this region. Widen the industries or region in the plan.` });
     } catch (e) { fail(res, e); }
   });
   // Approve the company list: every company still waiting is kept. Only approved companies go to the ICP and people search.
