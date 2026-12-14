@@ -3299,6 +3299,7 @@ export const aiErrorSummary = () => {
   return Array.from(new Set(recentAiErrors.slice(-6))).join(' | ') || 'no error detail captured';
 };
 
+let claudeKeyRejected = false;
 async function callGemini(params: any, maxRetries = 2) {
   // GEMINI_MODEL (env) overrides the per-call model names hardcoded across this file.
   // Verify the value with GET /api/health/ai before relying on it.
@@ -3332,7 +3333,7 @@ TRUSTWORTHY RESEARCH RULES:
   if (typeof params.contents === 'string' && !params.noClaude) {
     const sys = typeof params.config?.systemInstruction === 'string' ? params.config.systemInstruction : undefined;
     const wantsJson = params.config?.responseMimeType === 'application/json';
-    if (claudeOn()) {
+    if (claudeOn() && !claudeKeyRejected) {
       // One retry on a temporary error; then OpenAI, then Gemini.
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
@@ -3340,6 +3341,8 @@ TRUSTWORTHY RESEARCH RULES:
           return { text: r.text, provider: r.provider, model: r.model, candidates: r.candidates };
         } catch (e: any) {
           noteAiError(`Claude ${isWebResearch ? '(with web search)' : ''}: ${String(e?.message || e).replace(/\s+/g, ' ')}`);
+          // A rejected key fails every call the same way: skip Claude for the rest of this server run.
+          if (e?.status === 401 || /invalid x-api-key|authentication_error|invalid api key/i.test(String(e?.message || e))) { claudeKeyRejected = true; console.warn('[AI] Claude key rejected; using OpenAI/Gemini until restart.'); }
           if (!/overloaded|529|503|timeout|timed out|ECONNRESET|rate/i.test(String(e?.message || e))) break;
           await sleep(1500);
         }
@@ -3362,7 +3365,7 @@ TRUSTWORTHY RESEARCH RULES:
       catch (e: any) { noteAiError(`OpenAI: ${String(e?.message || e).replace(/\s+/g, ' ')}`); }
     }
     // Order: Claude, then OpenAI, then Gemini. Only when Gemini is not set up either is the "try again" notice returned.
-    if (claudeOn() && !aiClient) {
+    if (claudeOn() && !claudeKeyRejected && !aiClient) {
       const jsonMode = params.config?.responseMimeType === 'application/json';
       return { fallback: true, provider: 'none', model: 'none', errors: aiErrorSummary(),
         text: jsonMode ? JSON.stringify({ status: 'notice', message: 'Claude could not answer right now. Try again in a minute.', companies: [], signals: [], people: [], matches: [] }) : 'Claude could not answer right now. Try again in a minute.' };
@@ -3380,8 +3383,10 @@ TRUSTWORTHY RESEARCH RULES:
     });
 
     let lastError: any = null;
+    // Web research: try at most 2 Gemini models (each can wait 60 s); trying all 7 could hold one call ~7 min.
+    const modelsToTry = isWebResearch ? uniqueModels.slice(0, Number(process.env.GEMINI_SEARCH_MODEL_TRIES) || 2) : uniqueModels;
 
-    for (const model of uniqueModels) {
+    for (const model of modelsToTry) {
       const callParams = {
         ...params,
         model,
@@ -8833,33 +8838,35 @@ async function syncWorkflowRecords(stage: string, w: any) {
   }
   if (stage === 'companies' || stage === 'companies:approved') {
     const o = out('companies'); const sel = new Set(o.selected || []);
-    for (const c of o.companies) {
+    await upsertMany('target_accounts', o.companies.map((c: any) => {
       const key = c.apollo_id || c.domain || c.name;
-      await upsertRecord('target_accounts', { id: 'acc_' + (c.apollo_id || c.domain || c.name), campaign_id: cid, icp_id: 'icp_' + cid, company_name: c.name, website: c.website, official_domain: c.domain,
+      return { id: 'acc_' + (c.apollo_id || c.domain || c.name), campaign_id: cid, icp_id: 'icp_' + cid, company_name: c.name, website: c.website, official_domain: c.domain,
         industry: c.industry, location: c.location, employee_count: c.employees, company_size: c.employees, description: c.description, linkedin_url: c.linkedin_url, apollo_organization_id: c.apollo_id, source: 'Apollo',
-        selection_status: stage === 'companies' ? 'UNREVIEWED' : (sel.has(key) ? 'SELECTED' : 'NOT SELECTED') });
-    }
+        selection_status: stage === 'companies' ? 'UNREVIEWED' : (sel.has(key) ? 'SELECTED' : 'NOT SELECTED') };
+    }));
   }
   if (stage === 'people' || stage === 'people:approved') {
     const o = out('people'); const sel = new Set(o.selected || []);
     const accs = out('companies')?.companies || [];
-    for (const p of o.people) {
+    await upsertMany('people', o.people.map((p: any) => {
       const acc = accs.find((c: any) => c.domain && c.domain === p.company_domain) || accs.find((c: any) => c.name === p.company);
       p.account_id = acc ? 'acc_' + (acc.apollo_id || acc.domain || acc.name) : null;
-      await upsertRecord('people', { id: p.id, full_name: p.full_name, current_job_title: p.title, department: p.department, seniority: p.seniority, company_name: p.company, location: p.location,
+      return { id: p.id, full_name: p.full_name, current_job_title: p.title, department: p.department, seniority: p.seniority, company_name: p.company, location: p.location,
         professional_profile_url: p.linkedin_url, email: p.email, verification_status: p.email_status, apollo_person_id: p.apollo_person_id, role_group: p.role_group, source: 'Apollo',
-        campaign_id: cid, target_account_id: p.account_id, status: stage === 'people' ? 'DISCOVERED' : (sel.has(p.id) ? 'SELECTED' : 'NOT SELECTED') });
-    }
+        campaign_id: cid, target_account_id: p.account_id, status: stage === 'people' ? 'DISCOVERED' : (sel.has(p.id) ? 'SELECTED' : 'NOT SELECTED') };
+    }));
   }
   if (stage === 'intelligence') {
     const accs = out('companies')?.companies || [];
+    const reports: any[] = []; const accUpd: any[] = [];
     for (const r of out('intelligence').records) {
       const acc = accs.find((c: any) => c.domain === r.domain || c.name === r.company); if (!acc) continue;
       const aid = 'acc_' + (acc.apollo_id || acc.domain || acc.name);
-      await upsertRecord('research_reports', { id: 'rr_' + aid, campaign_id: cid, target_account_id: aid, company_name: r.company, status: 'completed', summary: r.description,
+      reports.push({ id: 'rr_' + aid, campaign_id: cid, target_account_id: aid, company_name: r.company, status: 'completed', summary: r.description,
         company_profile: { website: acc.website, industry: r.sector || acc.industry, headquarters: acc.location }, intelligence: r, sources: r.sources, researched_at: r.researched_at });
-      await upsertRecord('target_accounts', { id: aid, research_status: 'completed', account_score: r.account_score, account_decision: r.decision });
+      accUpd.push({ id: aid, research_status: 'completed', account_score: r.account_score, account_decision: r.decision });
     }
+    await Promise.all([upsertMany('research_reports', reports), upsertMany('target_accounts', accUpd)]);
   }
   if (stage === 'emails:approved') {
     // Approved sequences go to the Approval Queue (pending_approval), where each email is approved for sending.
@@ -8873,13 +8880,15 @@ async function syncWorkflowRecords(stage: string, w: any) {
   }
   if (stage === 'assets') {
     const accs = out('companies')?.companies || []; const matches = out('assets')?.matches || [];
+    const reports: any[] = []; const accUpd: any[] = [];
     for (const f of out('fitment').companies) {
       const acc = accs.find((c: any) => c.domain === f.domain || c.name === f.company); if (!acc) continue;
       const aid = 'acc_' + (acc.apollo_id || acc.domain || acc.name);
       const content = matches.filter((m: any) => m.company === f.company);
-      await upsertRecord('research_reports', { id: 'rr_' + aid, solution_fitment: f, knowledge_sources: content });
-      await upsertRecord('target_accounts', { id: aid, recommended_solution: f.best_fit?.solution || null, solution_fitment: f, knowledge_sources: content });
+      reports.push({ id: 'rr_' + aid, solution_fitment: f, knowledge_sources: content });
+      accUpd.push({ id: aid, recommended_solution: f.best_fit?.solution || null, solution_fitment: f, knowledge_sources: content });
     }
+    await Promise.all([upsertMany('research_reports', reports), upsertMany('target_accounts', accUpd)]);
   }
 }
 
@@ -9149,6 +9158,22 @@ async function upsertRecord(coll: string, rec: any) {
   await dataStore.setCollection(coll, items);
   
   return merged;
+}
+// Same as upsertRecord for many records: one read and one write of the collection instead of one per record
+// (each write is a round trip to the database, so 50 companies took 50 writes).
+async function upsertMany(coll: string, recs: any[]) {
+  if (!recs.length) return [];
+  const items = await dataStore.getCollection<any>(coll);
+  const pos = new Map<string, number>(); items.forEach((x, i) => { if (x?.id != null && !pos.has(x.id)) pos.set(x.id, i); });
+  const stamp = new Date().toISOString(); const added = new Map<string, any>(); const out: any[] = [];
+  for (const rec of recs) {
+    const i = pos.get(rec.id);
+    if (i != null) { items[i] = { ...items[i], ...rec, updated_at: stamp }; out.push(items[i]); }
+    else { const m = { ...(added.get(rec.id) || {}), ...rec, created_at: rec.created_at || added.get(rec.id)?.created_at || stamp, updated_at: stamp }; added.set(rec.id, m); out.push(m); }
+  }
+  const merged = [...added.values()];
+  await dataStore.setCollection(coll, [...merged.reverse(), ...items]);
+  return out;
 }
 const findRecord = async (coll: string, id: string) => (await dataStore.getCollection<any>(coll)).find(x => x?.id === id) || null;
 const fail = (res: Response, e: any, code = 500) => res.status(Number(e?.code) >= 400 && Number(e?.code) < 600 ? Number(e.code) : code).json({ error: true, message: e?.message || String(e) });

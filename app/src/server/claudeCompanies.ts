@@ -127,7 +127,8 @@ export async function findCompaniesWithClaude(q: { products: string[]; industrie
 /** Same search on OpenAI: Responses API with web_search. Sources = every page the search consulted plus cited pages. */
 export async function findCompaniesWithOpenAI(q: CompanyQuery) {
   if (!openAiCompaniesConfigured()) throw Object.assign(new Error('OpenAI is not connected (OPENAI_API_KEY is not set on the server).'), { code: 503 });
-  const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 300_000 });
+  // One try, at most 150 s (was 300 s with 2 silent retries, so a stuck search could hold the step ~15 min).
+  const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: Number(process.env.OPENAI_COMPANY_TIMEOUT_MS) || 150_000, maxRetries: 1 });
   const count = Math.max(1, Math.min(50, q.count));
   let r: any;
   try {
@@ -170,7 +171,12 @@ export async function findCompaniesWithGemini(q: CompanyQuery) {
   const count = Math.max(1, Math.min(50, q.count));
   let r: any;
   try {
-    r = await client.models.generateContent({ model: GEMINI_MODEL(), contents: companyPrompt(q, count), config: { tools: [{ googleSearch: {} }] } } as any);
+    // Gemini had no time limit here: a slow Google Search answer held the whole step. Stop after 120 s.
+    const ms = Number(process.env.GEMINI_COMPANY_TIMEOUT_MS) || 120_000; const ac = new AbortController(); let t: any;
+    r = await Promise.race([
+      client.models.generateContent({ model: GEMINI_MODEL(), contents: companyPrompt(q, count), config: { tools: [{ googleSearch: {} }], abortSignal: ac.signal } } as any),
+      new Promise((_, rej) => { t = setTimeout(() => { ac.abort(); rej(new Error(`timed out after ${Math.round(ms / 1000)} s`)); }, ms); }),
+    ]).finally(() => clearTimeout(t));
   } catch (e: any) {
     throw Object.assign(new Error(`Gemini company search failed: ${String(e?.message || e).replace(/\s+/g, ' ').slice(0, 300)}`), { code: 502 });
   }
@@ -230,11 +236,15 @@ export async function findManyCompanies(q: FindQuery & { target: number; timeBud
   const errors: string[] = [];
   for (const r of first) r.status === 'fulfilled' ? add(r.value) : errors.push(String((r.reason as any)?.message || r.reason));
   let stale = 0;
-  while (found.size < q.target && stale < 2 && rounds < 8 && Date.now() - started < budget) {
-    const before = found.size;
-    try { add(await find({ ...q, count: Math.min(50, q.target - found.size + 10), exclude: [...q.exclude, ...found.keys()] })); }
-    catch (e: any) { errors.push(String(e?.message || e)); }
-    rounds++; stale = found.size > before ? 0 : stale + 1;
+  // Top-ups: two searches at the same time from different angles (were one at a time), leaving out what was found.
+  // Stops when a pair finds nothing new (same as the old "two empty searches in a row").
+  const topUpAngles = ['companies not yet listed that advertise heavily online', 'regional leaders and well-funded challengers', 'listed or large private companies in these industries', 'companies with large apps or e-commerce sites'];
+  while (found.size < q.target && stale < 1 && rounds < 8 && Date.now() - started < budget) {
+    const before = found.size; const exclude = [...q.exclude, ...found.keys()];
+    const count = Math.min(50, q.target - found.size + 10);
+    const batch = await Promise.allSettled([0, 1].map(k => find({ ...q, count, angle: topUpAngles[(rounds + k) % topUpAngles.length], exclude })));
+    for (const r of batch) r.status === 'fulfilled' ? add(r.value) : errors.push(String((r.reason as any)?.message || r.reason));
+    rounds += 2; stale = found.size > before ? 0 : stale + 1;
   }
   if (!found.size && errors.length) throw Object.assign(new Error(errors[0]), { code: 502 });
   return { companies: [...found.values()].slice(0, Math.max(q.target, found.size)), dropped, searches, rounds, model, provider, target: q.target, short: found.size < q.target };

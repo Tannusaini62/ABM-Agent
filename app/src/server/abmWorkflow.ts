@@ -73,6 +73,9 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (x: T) => Promise<R
   await Promise.all(Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, async () => { while (next < items.length) { const i = next++; out[i] = await fn(items[i]); } }));
   return out;
 }
+// How many AI calls one stage runs at the same time (company research, solution matching, emails).
+// Was 4 (and 1 for solution matching); 8 cuts a 50-company stage to about a third of the time. ABM_AI_CONCURRENCY overrides.
+const AI_PARALLEL = Math.max(1, Math.min(16, Number(process.env.ABM_AI_CONCURRENCY) || 8));
 const INTEL_CACHE = 'company_research_cache';
 const INTEL_CACHE_DAYS = 14;
 const domainOf = (u?: string) => { if (!u) return null; try { return new URL(u.startsWith('http') ? u : `https://${u}`).hostname.replace(/^www\./, ''); } catch { return null; } };
@@ -220,12 +223,12 @@ Mark a challenge "inference" unless a source states it. Do not claim ad fraud ju
   const intelligence = async (w: WorkflowRun) => {
     const sel = selectedCompanies(w); const records: any[] = []; const failures: any[] = [];
     // Reuse research done in the last 14 days for the same company (no new AI call), and research the
-    // rest 4 at a time instead of one after another.
+    // rest several at a time (AI_PARALLEL) instead of one after another.
     const cache = await store.getCollection<any>(INTEL_CACHE).catch(() => [] as any[]);
     const keyOf = (c: any) => String(c.domain || c.name || '').toLowerCase();
     const fresh = (x: any) => x && Date.now() - Date.parse(x.researched_at || 0) < INTEL_CACHE_DAYS * 86_400_000;
     const added: any[] = []; let reused = 0;
-    const results = await mapLimit(sel, 4, async (c: any) => {
+    const results = await mapLimit(sel, AI_PARALLEL, async (c: any) => {
       const hit = cache.find(x => x.key === keyOf(c) && fresh(x.record));
       if (hit) { reused++; return { ok: true, rec: { ...hit.record, reused_from: hit.record.researched_at } }; }
       try { const rec = await intelligenceFor(c, w.geography); added.push({ id: keyOf(c), key: keyOf(c), record: rec }); return { ok: true, rec }; }
@@ -281,34 +284,34 @@ Order by fit: the first is the best fit, the rest are alternatives. Recommend at
   };
   const fitment = async (w: WorkflowRun) => {
     const intel = out(w, 'intelligence').records; const ppl = selectedPeople(w);
-    const results: any[] = [];
-    for (const rec of intel) {
+    // Every company is matched at the same time (AI_PARALLEL at once); this used to run one company after another.
+    const results = await mapLimit(intel as any[], AI_PARALLEL, async (rec: any) => {
       const roles = Array.from(new Set(ppl.filter((p: any) => p.company === rec.company || p.company_domain === rec.domain).map((p: any) => `${p.title} (${p.role_group})`))) as string[];
-      results.push(await fitmentFor(rec, roles));
-    }
+      return fitmentFor(rec, roles);
+    });
     return { companies: results };
   };
 
   const assetsFor = async (company: string, r: any, roleGroups: string[]) => {
-    const items: any[] = [];
-    for (const g of roleGroups.length ? roleGroups : ['other']) {
+    return Promise.all((roleGroups.length ? roleGroups : ['other']).map(async (g) => {
       const focus = deps.playbooks[g]?.focus.join(' ') || '';
       const hits = await deps.kbSearch(`${r.solution} ${r.challenge_addressed} ${focus}`, { limit: 4, solution: r.solution });
-      items.push({
+      return {
         company, solution: r.solution, role_group: g,
         product_page: r.solution_url ? { title: r.solution, url: r.solution_url, why: 'Official solution page for the recommended solution' } : null,
         content: hits.map((h: any) => ({ title: h.title, type: h.content_type, url: h.canonical_url || null, location: h.location, doc_id: h.doc_id, why: `Matches "${r.solution}" and ${deps.playbooks[g]?.label || g} priorities (score ${h.score})`, excerpt: h.text.slice(0, 300) }))
-      });
-    }
-    return items;
+      };
+    }));
   };
 
   const assets = async (w: WorkflowRun) => {
-    const fit = out(w, 'fitment').companies; const ppl = selectedPeople(w); const items: any[] = [];
-    for (const f of fit) for (const r of f.recommendations) {
+    const fit = out(w, 'fitment').companies; const ppl = selectedPeople(w);
+    const jobs = (fit as any[]).flatMap((f: any) => (f.recommendations || []).map((r: any) => ({ f, r })));
+    // Knowledge Base lookups run several at a time (were one after another); order is kept.
+    const items: any[] = (await mapLimit(jobs, AI_PARALLEL, async ({ f, r }: any) => {
       const groups = Array.from(new Set(ppl.filter((p: any) => p.company === f.company || p.company_domain === f.domain).map((p: any) => p.role_group))) as string[];
-      items.push(...await assetsFor(f.company, r, groups));
-    }
+      return assetsFor(f.company, r, groups);
+    })).flat();
     const empty = items.filter(i => !i.content.length).length;
     return { matches: items, note: empty ? `${empty} company/solution/role combinations had no Knowledge Base content — upload DAG files or sync mfilterit.com.` : null };
   };
@@ -356,7 +359,7 @@ Return JSON: {"emails":[{"step":1,"type":"introduction","delay_days":0,"subject"
   const emails = async (w: WorkflowRun) => {
     const ppl = selectedPeople(w); const seqs: any[] = []; const failures: any[] = [];
     // Written 4 at a time (was one after another); order is kept.
-    const done = await mapLimit(ppl, 4, async (p: any) => { try { return { seq: await sequenceFor(w, p) }; } catch (e: any) { return { err: { person: p.full_name, error: e.message } }; } });
+    const done = await mapLimit(ppl, AI_PARALLEL, async (p: any) => { try { return { seq: await sequenceFor(w, p) }; } catch (e: any) { return { err: { person: p.full_name, error: e.message } }; } });
     for (const d of done) d.seq ? seqs.push(d.seq) : failures.push((d as any).err);
     if (!seqs.length) throw new Error(`No sequences generated: ${failures.map(f => `${f.person}: ${f.error}`).join('; ')}`);
     // Mirror into the existing email_drafts records so they show in Email Drafts / Email Designer.
