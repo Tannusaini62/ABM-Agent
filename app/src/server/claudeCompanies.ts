@@ -174,7 +174,13 @@ export async function findCompaniesWithGemini(q: CompanyQuery) {
     // Gemini had no time limit here: a slow Google Search answer held the whole step. Stop after 120 s.
     const ms = Number(process.env.GEMINI_COMPANY_TIMEOUT_MS) || 58_000; const ac = new AbortController(); let t: any;
     r = await Promise.race([
-      client.models.generateContent({ model: GEMINI_MODEL(), contents: companyPrompt(q, count), config: { tools: [{ googleSearch: {} }], abortSignal: ac.signal } } as any),
+      (async () => {
+        const th = String(process.env.GEMINI_THINKING || 'low'); const base: any = { tools: [{ googleSearch: {} }], abortSignal: ac.signal };
+        if (th === 'off') return client.models.generateContent({ model: GEMINI_MODEL(), contents: companyPrompt(q, count), config: base } as any);
+        // Low thinking = faster; retry without it if the model does not accept the setting.
+        try { return await client.models.generateContent({ model: GEMINI_MODEL(), contents: companyPrompt(q, count), config: { ...base, thinkingConfig: { thinkingLevel: th } } } as any); }
+        catch (e: any) { if (!/thinking/i.test(String(e?.message || ''))) throw e; return client.models.generateContent({ model: GEMINI_MODEL(), contents: companyPrompt(q, count), config: base } as any); }
+      })(),
       new Promise((_, rej) => { t = setTimeout(() => { ac.abort(); rej(new Error(`timed out after ${Math.round(ms / 1000)} s`)); }, ms); }),
     ]).finally(() => clearTimeout(t));
   } catch (e: any) {
