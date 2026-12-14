@@ -36,10 +36,10 @@ const fake = async (q: any) => { calls++; seenExclude.push(q.exclude.length); co
   return { companies: Array.from({ length: 15 }, (_, i) => ({ name: 'C' + (start + i), domain: `c${start + i}.com`, employees: 300 })), dropped: [], searches: 3, model: 'fake' }; };
 const many = await C.findManyCompanies({ products: [], industries: ['fintech'], geographies: ['UAE'], exclude: [], minEmployees: 100, target: 50 }, fake);
 assert(many.companies.length >= 50 && !many.short, `reaches 50 companies (got ${many.companies.length} in ${calls} searches)`);
-assert(seenExclude.slice(0, 5).every(n => n === 0), 'first 5 searches run together with nothing left out');
+assert(seenExclude.slice(0, 5).every(n => n === 0), 'first searches run together with nothing left out');
 let dry = 0;
 const fewOnly = await C.findManyCompanies({ products: [], industries: ['x'], geographies: ['UAE'], exclude: [], minEmployees: 100, target: 50 }, async () => { dry++; return { companies: dry === 1 ? [{ name: 'Only', domain: 'only.com', employees: 150 }] : [], dropped: [], searches: 1, model: 'fake' }; });
-assert(fewOnly.companies.length === 1 && fewOnly.short && dry <= 7, `stops when nothing new is found and reports the shortfall (${dry} searches)`);
+assert(fewOnly.companies.length === 1 && fewOnly.short && dry <= 8, `stops when nothing new is found and reports the shortfall (${dry} searches)`);
 // OpenAI: sources come from web_search_call.action.sources and url_citation annotations.
 const oa = C.openAiSources({ output: [
   { type: 'web_search_call', action: { sources: [{ url: 'https://a.example.com/list' }, { url: 'https://b.example.com/x', title: 'B' }] } },
@@ -58,3 +58,12 @@ const gs = C.geminiSources({ groundingChunks: [{ web: { uri: 'https://vertexaise
 assert(gs.length === 2 && gs[0].url === 'https://news.example.com/top' && gs[1].url.includes('linkedin.com'), 'Gemini: a page counts only when its site came back from Google Search');
 Object.assign(process.env, env);
 console.log('all Claude company tests passed');
+
+// Hard time limit: a search still running at the deadline is left behind; companies already found are kept.
+{
+  let n = 0; const t0 = Date.now();
+  const r = await C.findManyCompanies({ products: [], industries: ['x'], geographies: ['UAE'], exclude: [], minEmployees: 100, target: 50, timeBudgetMs: 300 },
+    async () => { n++; if (n === 1) return { companies: [{ name: 'Fast', domain: 'fast.com', employees: 500 }], dropped: [], searches: 1, model: 'fake' } as any; return new Promise(() => {}) as any; });
+  console.log((r.companies.length === 1 && Date.now() - t0 < 1500 ? 'ok  ' : 'FAIL') + ' returns found companies when the time limit is reached');
+  if (!(r.companies.length === 1 && Date.now() - t0 < 1500)) process.exit(1);
+}
