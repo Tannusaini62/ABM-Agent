@@ -1,6 +1,7 @@
 import axios from 'axios';
 import crypto from 'crypto';
 import express, { Request, Response } from 'express';
+import compression from 'compression';
 import { noteLogin, getAppUser, checkPassword, checkRecoveryCode, setPassword, roleOf, listAppUsers, saveAppUser, deleteAppUser, ROLES, knownLoginEmail, resetToken, readResetToken, requireSession, issueSession, clearSession, readSession, emailAllowed, authRequired, isHostedProduction, passwordLoginConfigured, loginConfigured, refreshUsersFlag, needsFirstAdmin, createFirstAdmin, requireCronSecret, appSecret, ensureBuiltinAdmin } from './src/server/auth.js';
 import { GoogleGenAI } from '@google/genai';
 import { registerKnowledgeBaseRoutes, searchKnowledge, allowedLinks, sanitizeLinks, type KbHit } from './src/server/knowledgeBase.js';
@@ -116,6 +117,8 @@ for (const m of ['get', 'post', 'put', 'patch', 'delete'] as const) {
 // Private tool on a public address: ask search engines not to index or follow anything.
 app.use((_req, res, next) => { res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive, nosnippet, noimageindex'); next(); });
 app.get('/robots.txt', (_req: Request, res: Response) => { res.type('text/plain').send('User-agent: *\nDisallow: /\n'); });
+// SPEED: gzip every page file and JSON answer (big lists shrink ~10x), which matters most through the tunnel.
+app.use(compression({ threshold: 1024 }));
 app.use(express.json({ limit: '40mb' })); // KB uploads are sent as base64
 // The AI ABM Manager autopilot calls the app's own routes from this machine with a secret header (see autopilot.ts).
 app.use((req, res, next) => {
@@ -281,15 +284,18 @@ const VAULT_KEYS = ['apollo_config', 'mailchimp_config'] as const;
 function readVault(): any {
   try { return JSON.parse(fs.readFileSync(VAULT_FILE, 'utf-8')); } catch { return null; }
 }
+let vaultCache: any = undefined;
+const cachedVault = () => (vaultCache === undefined ? (vaultCache = readVault()) : vaultCache);
 function writeVault(store: any) {
   const data: any = { saved_at: new Date().toISOString() };
   for (const k of VAULT_KEYS) if (store?.[k]) data[k] = store[k];
   if (!VAULT_KEYS.some(k => data[k])) return;
-  const prev = readVault();
+  const prev = cachedVault();
   if (prev && JSON.stringify(VAULT_KEYS.map(k => prev[k])) === JSON.stringify(VAULT_KEYS.map(k => data[k]))) return;
   try {
     fs.mkdirSync(VAULT_DIR, { recursive: true, mode: 0o700 });
     fs.writeFileSync(VAULT_FILE, JSON.stringify(data, null, 2), { encoding: 'utf-8', mode: 0o600 });
+    vaultCache = data;
   } catch (e: any) { console.error('[Integration Vault] could not save:', e?.message); }
   // Off-machine backup in the database. Fire and forget.
   try { (globalThis as any).__vaultBackup?.(data); } catch {}
@@ -311,6 +317,7 @@ function applyVault(data: any, store?: any) {
 const TABLE_PREFIX = 'tbl_';
 let LS: any = null;                       // this instance's copy of all tables
 const lsSaved = new Map<string, string>(); // table -> JSON last saved/loaded
+const lsSavedRef = new Map<string, any>();  // table -> the list last saved/loaded (unchanged list = nothing to compare)
 const lsVersions: Record<string, string> = {};
 let lsPending: Promise<any> = Promise.resolve();
 let tablesLoading: Promise<void> | null = null;
@@ -323,15 +330,23 @@ async function persistTables(): Promise<void> {
   if (!LS) return;
   const changed: Record<string, string> = {};
   for (const k of Object.keys(LS)) {
+    if (lsSavedRef.has(k) && lsSavedRef.get(k) === LS[k]) continue; // this table was not used since it was saved
     const json = JSON.stringify(LS[k] ?? null);
-    if (lsSaved.get(k) === json) continue;
+    if (lsSaved.get(k) === json) { lsSavedRef.set(k, LS[k]); continue; }
     await dataStore.setCollection(TABLE_PREFIX + k, toRows(LS[k]));
     const st = dataStore.persistStatus.get(TABLE_PREFIX + k);
     if (!st?.ok) throw new Error(`could not save table ${k}: ${st?.error}`);
-    lsSaved.set(k, json);
+    lsSaved.set(k, json); lsSavedRef.set(k, LS[k]);
     changed[k] = lsVersions[k] = new Date().toISOString() + '_' + crypto.randomBytes(3).toString('hex');
   }
-  if (Object.keys(changed).length) await versionsDoc().set({ versions: changed, updated_at: new Date().toISOString() }, { merge: true });
+  if (Object.keys(changed).length) {
+    // The MySQL store merges only top-level fields, so the version list is merged here. Writing just the changed
+    // tables replaced the whole list, and after a restart the tables missing from it were not loaded (and then
+    // saved back empty).
+    const snap = await versionsDoc().get();
+    const cur = snap.exists ? (snap.data()?.versions || {}) : {};
+    await versionsDoc().set({ versions: { ...cur, ...changed }, updated_at: new Date().toISOString() }, { merge: true });
+  }
 }
 
 let tablesCheckedAt = 0;
@@ -341,12 +356,20 @@ async function loadTablesFresh(): Promise<void> {
   tablesCheckedAt = Date.now();
   const snap = await versionsDoc().get();
   const remote: Record<string, string> = snap.exists ? (snap.data()?.versions || {}) : {};
+  const first = !LS;
   if (!LS) LS = {};
   const stale = Object.keys(remote).filter(k => remote[k] !== lsVersions[k]);
+  // First load: also load every known table, even one missing from the version list.
+  const extra = first ? [...STORE_LISTS, ...STORE_EXTRA].filter(k => !(k in remote)) : [];
+  await Promise.all(extra.map(async k => {
+    const val = fromRows(await dataStore.getCollection<any>(TABLE_PREFIX + k));
+    if (Array.isArray(val) && !val.length && !(STORE_LISTS as readonly string[]).includes(k)) return;
+    LS[k] = val; lsSaved.set(k, JSON.stringify(val ?? null)); lsSavedRef.set(k, val);
+  }));
   await Promise.all(stale.map(async k => {
     (dataStore as any).invalidate?.(TABLE_PREFIX + k);
     const val = fromRows(await dataStore.getCollection<any>(TABLE_PREFIX + k));
-    LS[k] = val; lsSaved.set(k, JSON.stringify(val ?? null)); lsVersions[k] = remote[k];
+    LS[k] = val; lsSaved.set(k, JSON.stringify(val ?? null)); lsSavedRef.set(k, val); lsVersions[k] = remote[k];
   }));
 }
 
@@ -356,134 +379,77 @@ export async function ensureTablesFresh(): Promise<void> {
   await (tablesLoading ||= loadTablesFresh().finally(() => { tablesLoading = null; }));
 }
 
+// Tables every store has (empty list when missing).
+const STORE_LISTS = ['campaigns', 'icp_profiles', 'target_accounts', 'research_reports', 'research_findings', 'people_research_runs', 'people',
+  'people_sources', 'people_findings', 'email_intelligence', 'email_sources', 'email_verification_history', 'email_generation_runs', 'email_drafts',
+  'email_draft_sources', 'email_draft_versions', 'sender_accounts', 'email_sends', 'verified_emails', 'otp_verifications', 'automations',
+  'automation_steps', 'automation_enrollments', 'automation_events', 'tracking_events', 'replies', 'agent_activity_logs', 'agent_tasks', 'agent_steps',
+  'autonomous_research_runs', 'autonomous_discovered_companies', 'autonomous_signals', 'market_research', 'market_pain_points', 'product_fit',
+  'icp_versions', 'account_scores', 'buying_committee', 'account_intelligence', 'solution_matches', 'pitch_recommendations', 'account_qualifications',
+  'account_history', 'people_history', 'follow_up_decisions', 'apollo_usage_events', 'mailchimp_sync_logs', 'mfilterit_product_knowledge'] as const;
+const STORE_EXTRA = ['integration_test_results', 'apollo_config', 'mailchimp_config', 'campaign_send_queue', 'campaign_images', 'campaign_engagement_events', 'qualified_leads'];
+// SPEED: a request's store copies only the tables it actually uses, the first time it reads them (an array is copied
+// as a new list of the same records). Copying every table for every request (structuredClone of the whole database)
+// made each request slower as the data grew. saveLocalStore then writes back only the tables this request used.
+const storeCopies = new WeakMap<object, Record<string, any>>();
+
 function getLocalStore(): LocalStore {
   // The tables always come from MySQL (loaded into LS by ensureTablesFresh).
   if (!LS) throw new Error('Database is still loading — please retry.');
-  try {
-    const fromDb = structuredClone(LS);
-    if (fromDb) {
-      const data = fromDb;
-      if (!data.research_reports) data.research_reports = [];
-      if (!data.research_findings) data.research_findings = [];
-      if (!data.people_research_runs) data.people_research_runs = [];
-      if (!data.people) data.people = [];
-      if (!data.people_sources) data.people_sources = [];
-      if (!data.people_findings) data.people_findings = [];
-      if (!data.email_intelligence) data.email_intelligence = [];
-      if (!data.email_sources) data.email_sources = [];
-      if (!data.email_verification_history) data.email_verification_history = [];
-      if (!data.email_generation_runs) data.email_generation_runs = [];
-      if (!data.email_drafts) data.email_drafts = [];
-      if (!data.email_draft_sources) data.email_draft_sources = [];
-      if (!data.email_draft_versions) data.email_draft_versions = [];
-      if (!data.sender_accounts) data.sender_accounts = [];
-      if (!data.email_sends) data.email_sends = [];
-      if (!data.verified_emails) data.verified_emails = [];
-      if (!data.otp_verifications) data.otp_verifications = [];
-      if (!data.automations) data.automations = [];
-      if (!data.automation_steps) data.automation_steps = [];
-      if (!data.automation_enrollments) data.automation_enrollments = [];
-      if (!data.automation_events) data.automation_events = [];
-      if (!data.tracking_events) data.tracking_events = [];
-      if (!data.replies) data.replies = [];
-      if (!data.agent_activity_logs) data.agent_activity_logs = [];
-      if (!data.agent_tasks) data.agent_tasks = [];
-      if (!data.agent_steps) data.agent_steps = [];
-      if (!data.autonomous_research_runs) data.autonomous_research_runs = [];
-      if (!data.autonomous_discovered_companies) data.autonomous_discovered_companies = [];
-      if (!data.autonomous_signals) data.autonomous_signals = [];
-      if (!data.market_research) data.market_research = [];
-      if (!data.market_pain_points) data.market_pain_points = [];
-      if (!data.product_fit) data.product_fit = [];
-      if (!data.icp_versions) data.icp_versions = [];
-      if (!data.account_scores) data.account_scores = [];
-      if (!data.buying_committee) data.buying_committee = [];
-      if (!data.account_intelligence) data.account_intelligence = [];
-      if (!data.solution_matches) data.solution_matches = [];
-      if (!data.pitch_recommendations) data.pitch_recommendations = [];
-      if (!data.account_qualifications) data.account_qualifications = [];
-      if (!data.account_history) data.account_history = [];
-      if (!data.people_history) data.people_history = [];
-      if (!data.follow_up_decisions) data.follow_up_decisions = [];
-      if (!data.integration_test_results) data.integration_test_results = {};
-      if (!data.apollo_usage_events) data.apollo_usage_events = [];
-      if (!data.mailchimp_sync_logs) data.mailchimp_sync_logs = [];
-      if (!data.mfilterit_product_knowledge) data.mfilterit_product_knowledge = [];
-      
-      // Restore integrations from the vault if this store lost them (fresh clone / rebuild)
-      applyVault(readVault(), data);
-      // Sync stored configuration
-      if (data.apollo_config?.api_key) {
-        apolloApiKey = data.apollo_config.api_key;
-        if (data.apollo_config.account_id) currentApolloAccountId = data.apollo_config.account_id;
-      }
-      if (data.mailchimp_config?.api_key) {
-        mailchimpApiKey = data.mailchimp_config.api_key;
-        if (data.mailchimp_config.server_prefix) mailchimpServerPrefix = data.mailchimp_config.server_prefix;
-        if (data.mailchimp_config.account_id) currentMailchimpAccountId = data.mailchimp_config.account_id;
-      }
-      return data;
-    }
-  } catch (e) {
-    // Ignore read error
+  for (const k of STORE_LISTS) if (!LS[k]) LS[k] = [];
+  if (!LS.integration_test_results) LS.integration_test_results = {};
+  // Restore integrations from the vault if this store lost them (fresh clone / rebuild)
+  applyVault(cachedVault(), LS);
+  if (LS.apollo_config?.api_key) {
+    apolloApiKey = LS.apollo_config.api_key;
+    if (LS.apollo_config.account_id) currentApolloAccountId = LS.apollo_config.account_id;
   }
-  const fresh: any = {};
-  applyVault(readVault(), fresh);
-  return { ...fresh,
-    campaigns: [],
-    icp_profiles: [],
-    target_accounts: [],
-    research_reports: [],
-    research_findings: [],
-    people_research_runs: [],
-    people: [],
-    people_sources: [],
-    people_findings: [],
-    email_intelligence: [],
-    email_sources: [],
-    email_verification_history: [],
-    email_generation_runs: [],
-    email_drafts: [],
-    email_draft_sources: [],
-    email_draft_versions: [],
-    sender_accounts: [],
-    email_sends: [],
-    verified_emails: [],
-    otp_verifications: [],
-    automations: [],
-    automation_steps: [],
-    automation_enrollments: [],
-    automation_events: [],
-    tracking_events: [],
-    replies: [],
-    agent_activity_logs: [],
-    agent_tasks: [],
-    agent_steps: [],
-    autonomous_research_runs: [],
-    autonomous_discovered_companies: [],
-    autonomous_signals: [],
-    market_research: [],
-    market_pain_points: [],
-    product_fit: [],
-    icp_versions: [],
-    account_scores: [],
-    buying_committee: [],
-    account_intelligence: [],
-    solution_matches: [],
-    pitch_recommendations: [],
-    account_qualifications: [],
-    account_history: [],
-    people_history: [],
-    follow_up_decisions: [],
-    integration_test_results: {},
-    apollo_usage_events: [],
-    mailchimp_sync_logs: []
+  if (LS.mailchimp_config?.api_key) {
+    mailchimpApiKey = LS.mailchimp_config.api_key;
+    if (LS.mailchimp_config.server_prefix) mailchimpServerPrefix = LS.mailchimp_config.server_prefix;
+    if (LS.mailchimp_config.account_id) currentMailchimpAccountId = LS.mailchimp_config.account_id;
+  }
+  const base = LS; const copies: Record<string, any> = {};
+  const has = (k: string) => Object.prototype.hasOwnProperty.call(copies, k) ? copies[k] !== undefined : base[k] !== undefined;
+  const read = (k: string) => {
+    if (Object.prototype.hasOwnProperty.call(copies, k)) return copies[k];
+    const v = base[k];
+    if (v === undefined) return undefined;
+    return (copies[k] = Array.isArray(v) ? v.slice() : (v && typeof v === 'object') ? structuredClone(v) : v);
   };
+  const keys = () => [...new Set([...Object.keys(base), ...Object.keys(copies)])].filter(has);
+  const proxy = new Proxy({} as any, {
+    get: (_t, k) => typeof k === 'string' ? read(k) : undefined,
+    set: (_t, k, v) => { if (typeof k === 'string') copies[k] = v; return true; },
+    deleteProperty: (_t, k) => { if (typeof k === 'string') copies[k] = undefined; return true; },
+    has: (_t, k) => typeof k === 'string' && has(k),
+    ownKeys: () => keys(),
+    getOwnPropertyDescriptor: (_t, k) => typeof k === 'string' && has(k) ? { value: read(k), writable: true, enumerable: true, configurable: true } : undefined,
+  });
+  storeCopies.set(proxy, copies);
+  return proxy as LocalStore;
+}
+
+/** Keeps the activity log to its newest entries (only the latest 100 are shown). */
+const ACTIVITY_LOG_MAX = Number(process.env.ABM_ACTIVITY_LOG_MAX || 5000);
+function trimActivityLog(list: any[]): any[] {
+  if (!Array.isArray(list) || list.length <= ACTIVITY_LOG_MAX) return list;
+  const at = (x: any) => Date.parse(x?.timestamp || x?.created_at || '') || 0;
+  const keep = new Set([...list].sort((a, b) => at(b) - at(a)).slice(0, ACTIVITY_LOG_MAX));
+  return list.filter(x => keep.has(x));
 }
 
 function saveLocalStore(store: LocalStore) {
-  writeVault(store);
-  LS = store;
+  const copies = storeCopies.get(store as any);
+  if (copies) {
+    // Only the tables this request used are written back, so a request never undoes another request's changes
+    // to tables it did not touch.
+    const next: any = { ...LS };
+    for (const [k, v] of Object.entries(copies)) { if (v === undefined) delete next[k]; else next[k] = v; }
+    LS = next;
+  } else LS = store;
+  if (LS.agent_activity_logs) LS.agent_activity_logs = trimActivityLog(LS.agent_activity_logs);
+  writeVault(LS);
   lsPending = lsPending.then(() => persistTables()).catch((e: any) => console.error('[Database tables] save failed:', e?.message));
 }
 
@@ -8806,6 +8772,7 @@ app.get('/t/c/:token/:linkId', async (req: Request, res: Response) => {
       applyVault(remote);
       fs.mkdirSync(VAULT_DIR, { recursive: true, mode: 0o700 });
       fs.writeFileSync(VAULT_FILE, JSON.stringify(remote, null, 2), { encoding: 'utf-8', mode: 0o600 });
+      vaultCache = remote;
       console.log('[Integration Vault] restored integrations from the database backup');
     }
   } catch { /* no backup available */ }
@@ -12977,11 +12944,25 @@ async function startServer() {
   try { await ensureTablesFresh(); await refreshUsersFlag(); } catch (e: any) { console.error('[Database tables] initial load failed:', e?.message); }
   
 
-  // `npm run dev` ALWAYS serves the live source (never a stale dist/ build), even if .env says production.
+  // `npm run dev` ALWAYS serves the latest code (never a stale dist/ build), even if .env says production.
   const isProduction = process.env.NODE_ENV === 'production' && process.env.npm_lifecycle_event !== 'dev';
   if (process.env.NODE_ENV === 'production' && !isProduction) console.log('[mFilterIt ABM Server] npm run dev: ignoring NODE_ENV=production so the latest code is shown');
 
-  if (!isProduction) {
+  // SPEED: on every start the page is built once from the latest code (about 1-5 s) and served as a few small,
+  // compressed files. Vite's live mode sends ~130 separate files, each one a round trip through the
+  // Codespace / Cloudflare tunnel, which made every page load take 10-15 s. ABM_LIVE_VITE=1 keeps live mode.
+  let serveBuilt = isProduction;
+  if (!isProduction && !/^(1|true|yes)$/i.test(String(process.env.ABM_LIVE_VITE || ''))) {
+    const t0 = Date.now();
+    try {
+      const { build } = await import('vite'); // dev only — never bundled into the Vercel function
+      await build({ root: __dirname, configFile: path.join(__dirname, 'vite.config.ts'), logLevel: 'warn' });
+      serveBuilt = fs.existsSync(path.join(__dirname, 'dist', 'index.html'));
+      console.log(`[mFilterIt ABM Server] built the page from the latest code in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+    } catch (e: any) { console.warn('[mFilterIt ABM Server] could not build the page, using live mode instead:', e?.message || e); }
+  }
+
+  if (!serveBuilt) {
     const { createServer: createViteServer } = await import('vite'); // dev only — never bundled into the Vercel function
     const vite = await createViteServer({
       server: { middlewareMode: true, allowedHosts: ['.adfilterit.com', 'localhost', '.app.github.dev', ...(process.env.ALLOWED_HOSTS || '').split(',').filter(Boolean)] },
@@ -13004,7 +12985,7 @@ async function startServer() {
     if (!res.headersSent) res.status(500).json({ error: true, message: err?.message || 'Internal server error' });
   });
   const server = app.listen(PORT, '0.0.0.0', () => {
-    console.log(`[mFilterIt ABM Server] Running on http://0.0.0.0:${PORT} — version ${APP_VERSION} (${isProduction ? 'production build' : 'live source'})`);
+    console.log(`[mFilterIt ABM Server] Running on http://0.0.0.0:${PORT} — version ${APP_VERSION} (${isProduction ? 'production build' : serveBuilt ? 'built from the latest code' : 'live source'})`);
     
     // Background jobs (workflow stages) every few seconds on servers that stay up.
     startJobWorker(3000);
