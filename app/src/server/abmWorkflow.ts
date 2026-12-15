@@ -6,7 +6,7 @@ import { allowedLinks, sanitizeLinks } from './knowledgeBase.js';
 // Each stage reads the previous stage's saved output; gates wait for the user. Stage functions are
 // also exposed to the existing agent tool registry (executeAgentTool) — there is no second agent.
 import crypto from 'crypto';
-import { MIN_COMPANIES, MIN_EMPLOYEES } from './abmManager.js';
+import { MIN_COMPANIES, MIN_EMPLOYEES, clampCompanies, minEmployeesFrom } from './abmManager.js';
 import type { Express, Request, Response } from 'express';
 
 type Store = { getCollection<T = any>(c: string): Promise<T[]>; setCollection<T = any>(c: string, items: T[]): Promise<void> };
@@ -16,7 +16,9 @@ export interface WorkflowDeps {
   ai: (prompt: string, opts: { search: boolean; json: boolean; geography?: string }) => Promise<AiResult>;
   apolloOrgs: (filters: any) => Promise<any>;
   /** Claude company search (no Apollo credits); used for company discovery when set. */
-  aiCompanies?: { configured: () => boolean; provider?: () => string | null; find: (q: { products: string[]; industries: string[]; geographies: string[]; target: number; minEmployees: number; exclude: string[] }) => Promise<{ companies: any[]; dropped: any[]; searches: number; model: string; provider?: string; short?: boolean }> };
+  /** The AI ABM Manager plan this workflow runs for (company count, size, filters), when there is one. */
+  planFor?: (planId: string) => Promise<any | null>;
+  aiCompanies?: { configured: () => boolean; provider?: () => string | null; find: (q: { products: string[]; industries: string[]; geographies: string[]; target: number; minEmployees: number; exclude: string[]; businessModels?: string[]; criteria?: string[]; brief?: string; timeBudgetMs?: number }) => Promise<{ companies: any[]; dropped: any[]; searches: number; model: string; provider?: string; short?: boolean }> };
   apolloPeople: (filters: any) => Promise<any>;
   apolloMatchPerson: (apolloPersonId: string) => Promise<any>;
   kbSearch: (q: string, opts: { limit?: number; solution?: string }) => Promise<any[]>;
@@ -45,7 +47,7 @@ export class StageRetryLater extends Error {}
 export const STAGES = [
   { key: 'research', label: 'Market intelligence', gate: false },
   { key: 'icp', label: 'ICP & target roles', gate: true },
-  { key: 'companies', label: 'Company discovery (Claude, 50+ companies, 100+ employees)', gate: true },
+  { key: 'companies', label: 'Company discovery (AI web search, 50 to 2000 companies, 100+ employees)', gate: true },
   { key: 'people', label: 'Decision-makers & LinkedIn', gate: true },
   { key: 'intelligence', label: 'Target account intelligence & scoring', gate: false },
   { key: 'fitment', label: 'mFilterIt solution fitment', gate: false },
@@ -166,13 +168,18 @@ Give 2-5 segments and classify each. The top-level filters must describe the TAR
 
   const companies = async (w: WorkflowRun) => {
     const icpOut = out(w, 'icp');
-    // AI web search first (OpenAI, or Claude): at least 50 companies with 100+ employees, no Apollo credits.
+    // AI web search first (OpenAI, or Gemini): the plan's number of companies (50 to 2000) with its size, no Apollo credits.
     if (deps.aiCompanies?.configured()) {
-      const r = await deps.aiCompanies.find({ products: [], industries: icpOut.industries || [], geographies: icpOut.geographies?.length ? icpOut.geographies : [w.geography], target: MIN_COMPANIES, minEmployees: MIN_EMPLOYEES, exclude: [] });
+      const plan = w.plan_id && deps.planFor ? await deps.planFor(w.plan_id).catch(() => null) : null;
+      const target = clampCompanies(plan?.company_count), minEmployees = plan ? minEmployeesFrom(plan.company_size) : MIN_EMPLOYEES;
+      // A background job, so it may take longer than one click: about 1 minute per 100 companies, at most 12 minutes (a job running 15+ minutes is picked up again, JOB_STALE_MIN).
+      const r = await deps.aiCompanies.find({ products: plan?.preferred_products || [], industries: plan?.industries?.length ? plan.industries : icpOut.industries || [], geographies: plan?.geographies?.length ? plan.geographies : icpOut.geographies?.length ? icpOut.geographies : [w.geography],
+        target, minEmployees, exclude: [], businessModels: plan?.business_models || [], criteria: plan?.company_criteria || [], brief: plan ? String(plan.prompt || plan.objective || '').slice(0, 800) : w.goal.slice(0, 800),
+        timeBudgetMs: Math.min(12 * 60_000, Math.max(60_000, Math.ceil(target / 100) * 60_000)) });
       const orgs = r.companies.map((c: any) => ({ apollo_id: null, name: c.name, website: c.website, domain: c.domain, industry: c.industry, location: c.country, employees: c.employees,
         linkedin_url: null, description: c.reason, source: `${r.provider || 'AI'} web search`, source_url: c.source_url, employee_source_url: c.employee_source_url }));
-      if (!orgs.length) throw new Error(`${r.provider || 'AI'} found no companies with ${MIN_EMPLOYEES}+ employees and a source for this ICP. Widen the ICP industries or region and retry.`);
-      return { companies: orgs, found_by: r.provider || 'AI', target: MIN_COMPANIES, short: orgs.length < MIN_COMPANIES, selected: [] as string[] };
+      if (!orgs.length) throw new Error(`${r.provider || 'AI'} found no companies with ${minEmployees}+ employees and a source for this ICP. Widen the ICP industries or region and retry.`);
+      return { companies: orgs, found_by: r.provider || 'AI', target, short: orgs.length < target, selected: [] as string[] };
     }
     const res = await deps.apolloOrgs({
       industry: (icpOut.industries || [])[0] || '', industries: icpOut.industries || [], keyword: (icpOut.keywords || []).slice(0, 3).join(' '),

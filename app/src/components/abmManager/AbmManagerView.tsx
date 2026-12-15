@@ -20,7 +20,7 @@ const STAGE_LABELS: Record<string, string> = {
 const FIELD_LABELS: [string, string, 'text' | 'list' | 'number' | 'mode'][] = [
   ['campaign_name', 'Campaign name', 'text'], ['objective', 'Goal', 'text'], ['geographies', 'Countries / regions', 'list'],
   ['industries', 'Industries', 'list'], ['business_models', 'Business models', 'list'], ['company_size', 'Company size (100+ employees or more)', 'text'],
-  ['company_count', 'Number of companies (at least 50)', 'number'], ['contacts_per_company', 'Contacts per company', 'number'],
+  ['company_count', 'Number of companies (50 to 2000)', 'number'], ['company_criteria', 'Other company filters (from your request)', 'list'], ['contacts_per_company', 'Contacts per company', 'number'],
   ['preferred_products', 'Products to pitch', 'list'], ['duration_days', 'Campaign length (days)', 'number'],
   ['follow_ups', 'Follow-up emails', 'number'], ['sending_mailbox', 'Sending mailbox', 'text'], ['channel', 'Send through', 'text'],
   ['execution_mode', 'How to run', 'mode'], ['named_companies', 'Companies you named', 'list'], ['job_titles', 'Job titles to target', 'list'],
@@ -333,7 +333,7 @@ export function AbmManagerView({ onNavigate }: { onNavigate?: (view: string) => 
                   {type === 'mode'
                     ? <select value={v || 'review'} onChange={e => setEdit({ ...edit, [k]: e.target.value })} className="w-full border border-[#ECE4F3] rounded-lg px-2 py-1.5">
                         <option value="review">Review and approve before sending</option><option value="autonomous">Autonomous within approved rules (not switched on yet)</option></select>
-                    : <input type={type === 'number' ? 'number' : 'text'} min={0}
+                    : <input type={type === 'number' ? 'number' : 'text'} min={k === 'company_count' && !plan.named_people?.length && !plan.named_companies?.length ? 50 : 0} max={k === 'company_count' && !plan.named_people?.length && !plan.named_companies?.length ? 2000 : undefined}
                         value={type === 'list' ? (Array.isArray(v) ? v.join(', ') : v ?? '') : v ?? ''}
                         placeholder={type === 'list' ? 'Comma separated' : 'Not stated'}
                         onChange={e => setEdit({ ...edit, [k]: type === 'number' ? (e.target.value === '' ? null : Number(e.target.value)) : e.target.value })}

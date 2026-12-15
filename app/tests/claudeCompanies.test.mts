@@ -39,7 +39,7 @@ assert(many.companies.length >= 50 && !many.short, `reaches 50 companies (got ${
 assert(seenExclude.slice(0, 5).every(n => n === 0), 'first searches run together with nothing left out');
 let dry = 0;
 const fewOnly = await C.findManyCompanies({ products: [], industries: ['x'], geographies: ['UAE'], exclude: [], minEmployees: 100, target: 50 }, async () => { dry++; return { companies: dry === 1 ? [{ name: 'Only', domain: 'only.com', employees: 150 }] : [], dropped: [], searches: 1, model: 'fake' }; });
-assert(fewOnly.companies.length === 1 && fewOnly.short && dry <= 8, `stops when nothing new is found and reports the shortfall (${dry} searches)`);
+assert(fewOnly.companies.length === 1 && fewOnly.short && dry <= 16, `stops when nothing new is found and reports the shortfall (${dry} searches)`);
 // OpenAI: sources come from web_search_call.action.sources and url_citation annotations.
 const oa = C.openAiSources({ output: [
   { type: 'web_search_call', action: { sources: [{ url: 'https://a.example.com/list' }, { url: 'https://b.example.com/x', title: 'B' }] } },

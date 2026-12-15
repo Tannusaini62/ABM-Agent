@@ -104,7 +104,7 @@ function CampaignDetail({ id, onBack, onNavigate, onDelete }: { id: string; onBa
         <div className="bg-white border border-[#ECE4F3] rounded-2xl p-5"><h3 className="text-sm font-semibold text-[#1C1726] mb-2 flex items-center gap-1"><Target className="w-4 h-4 text-[#530093]" />Plan</h3>
           <Field k="Goal" v={p?.objective || c.description} /><Field k="Original request" v={p?.prompt} /><Field k="Products" v={p?.preferred_products} />
           <Field k="Regions" v={p?.geographies || c.target_geography} /><Field k="Industries" v={p?.industries || c.target_industries} /><Field k="Business models" v={p?.business_models} />
-          <Field k="Companies wanted" v={p?.company_count} /><Field k="Contacts per company" v={p?.contacts_per_company} /><Field k="Duration (days)" v={p?.duration_days} /><Field k="Follow-ups" v={p?.follow_ups} />
+          <Field k="Companies wanted" v={p?.company_count} /><Field k="Other company filters" v={p?.company_criteria} /><Field k="Contacts per company" v={p?.contacts_per_company} /><Field k="Duration (days)" v={p?.duration_days} /><Field k="Follow-ups" v={p?.follow_ups} />
           <Field k="Apollo credits" v={p ? `${p.apollo_credits_used || 0} used of ${p.apollo_credit_budget ?? 'no budget'}` : null} />
           <Field k="Launched by" v={p?.launched_by} /><Field k="Created" v={date(c.created_at)} /><Field k="Status" v={c.status} />
           {!p && <p className="text-xs text-[#8A7F99] mt-2">This campaign was created by hand, so it has no AI plan.</p>}

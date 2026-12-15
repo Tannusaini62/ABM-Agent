@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, Circle, Loader2, ExternalLink, XCircle, ShieldCheck, Upload, ChevronDown, ChevronRight } from 'lucide-react';
 import { apiClient } from '../../services/apiClient';
 import { DraftEditor } from '../linkedin/LinkedInEmailsView';
@@ -25,6 +25,7 @@ const Go = ({ to, label, cid, onNavigate }: { to: string; label: string; cid: st
 
 export function CampaignFlowSteps({ planId, onNavigate }: { planId: string; onNavigate?: (v: string) => void }) {
   const [f, setF] = useState<any>(null); const [busy, setBusy] = useState(''); const [msg, setMsg] = useState<Msg>(null);
+  const stopSearch = useRef(false);
   const [approver, setApproverState] = useState(() => { try { return localStorage.getItem('abm_approver') || ''; } catch { return ''; } });
   const setApprover = (v: string) => { setApproverState(v); try { localStorage.setItem('abm_approver', v); } catch {} };
   const [sel, setSel] = useState<Record<string, boolean>>({});
@@ -160,13 +161,22 @@ export function CampaignFlowSteps({ planId, onNavigate }: { planId: string; onNa
       </div>}
 
       <Step n={1} title="Find companies for your product and industry" done={(f.company_list || []).some((c: any) => c.selected) && !(f.company_list || []).some((c: any) => c.needs_approval)}>
-        <p><b>Find with {f.company_ai || 'AI'}</b> searches the web for at least <b>{f.company_target || 50}</b> real companies in the plan region and industries, each with <b>{f.min_employees || 100}+ employees</b>. Every company comes with the page it was found on and a page that shows its employee count; anything without them is left out. No Apollo and no credits. Approve the list, and only approved companies go to the ICP and the people search.</p>
+        <p><b>Find with {f.company_ai || 'AI'}</b> searches the web for <b>{f.company_target || 50}</b> real companies (50 to 2000, set in the plan) in the plan region and industries{f.company_criteria?.length ? <> that also match: <b>{f.company_criteria.join('; ')}</b></> : null}, each with <b>{f.min_employees || 100}+ employees</b>. Every company comes with the page it was found on and a page that shows its employee count; anything without them is left out. No Apollo and no credits. Approve the list, and only approved companies go to the ICP and the people search.</p>
         <div className="flex flex-wrap gap-2 items-center">
           <Btn busy={busy === 'coai'} disabled={!f.claude} title={f.claude ? '' : 'Add an OpenAI key in Settings → Integrations → All tools'} onClick={() => run('coai', async () => {
-            setMsg({ ok: true, text: `${f.company_ai || 'AI'} is searching the web for ${f.company_target || 50} companies with ${f.min_employees || 100}+ employees. This takes 2 to 4 minutes…` });
-            const r: any = await apiClient(`/api/abm-manager/plans/${planId}/flow/companies-ai`, { method: 'POST', body: '{}' });
-            return `${r.added} companies added, ${r.total} of ${r.target} in the list (${r.searches} web searches).${r.dropped?.length ? ` ${r.dropped.length} left out (no source, no employee count, or under ${r.min_employees} employees).` : ''} ${r.note || 'Check them and press "Approve list".'}`;
+            // Each call searches for about 1 minute; keep calling until the target is reached, nothing new is found, or Stop.
+            const target = f.company_target || 50; stopSearch.current = false;
+            setMsg({ ok: true, text: `${f.company_ai || 'AI'} is searching the web for ${target} companies with ${f.min_employees || 100}+ employees. About 1 minute per 100 companies…` });
+            let r: any = null, added = 0, searches = 0, left = 0;
+            for (let i = 0; i < 60; i++) {
+              r = await apiClient(`/api/abm-manager/plans/${planId}/flow/companies-ai`, { method: 'POST', body: '{}' });
+              added += r.added || 0; searches += r.searches || 0; left += r.dropped?.length || 0; load();
+              if (!r.more || stopSearch.current) break;
+              setMsg({ ok: true, text: `Found ${r.total} of ${r.target} companies so far. Searching more… (press Stop to keep what is found)` });
+            }
+            return `${added} companies added, ${r.total} of ${r.target} in the list (${searches} web searches).${left ? ` ${left} left out (no source, no employee count, or under ${r.min_employees} employees).` : ''} ${stopSearch.current ? 'Stopped.' : r.total >= r.target ? 'Check them and press "Approve list".' : r.note || ''}`;
           })}>{f.claude ? `Find with ${f.company_ai || 'AI'}` : 'Find with AI (not connected)'}</Btn>
+          {busy === 'coai' && <button className="text-xs underline text-red-700" onClick={() => { stopSearch.current = true; }}>Stop</button>}
           {(f.company_list || []).some((c: any) => c.needs_approval) && <Btn busy={busy === 'coapp'} onClick={() => run('coapp', async () => { needApprover(); const r: any = await apiClient(`/api/abm-manager/plans/${planId}/flow/companies/approve`, { method: 'POST', body: JSON.stringify({ approver }) }); return `${r.approved} companies approved. Next: build the ICP.`; })} className="border border-emerald-700 text-emerald-800 bg-white">Approve list ({(f.company_list || []).filter((c: any) => c.needs_approval).length})</Btn>}
           {(f.company_list || []).some((c: any) => sel['co:' + c.id]) && <>
             <Btn busy={busy === 'cokeep'} onClick={() => run('cokeep', async () => { await apiClient(`/api/abm-manager/plans/${planId}/flow/companies/select`, { method: 'POST', body: JSON.stringify({ ids: f.company_list.filter((c: any) => sel['co:' + c.id]).map((c: any) => c.id), keep: true }) }); return 'Kept.'; })} className="border border-emerald-700 text-emerald-800 bg-white">Keep ticked</Btn>

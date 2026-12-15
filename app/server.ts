@@ -8997,6 +8997,7 @@ const abmWorkflow = createWorkflowEngine(dataStore as any, {
     return { text: res?.text || '', citations, provider: res?.provider, model: res?.model, fallback: !!res?.fallback, errors: res?.errors };
   },
   apolloOrgs: (f) => apolloSearchAccounts(f),
+  planFor: async (planId) => (await dataStore.getCollection<any>('abm_campaign_plans')).find((p: any) => p.id === planId) || null,
   aiCompanies: { configured: aiCompaniesConfigured, provider: companyProvider, find: (q) => findManyCompanies(q) },
   apolloPeople: (f) => apolloSearchPeople(f),
   apolloMatchPerson: async (apolloPersonId) => {

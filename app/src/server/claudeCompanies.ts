@@ -74,16 +74,18 @@ export function parseCompanyJson(text: string): any[] {
   try { const v = JSON.parse(body.slice(a, b + 1)); return Array.isArray(v) ? v : []; } catch { return []; }
 }
 
-type CompanyQuery = { products: string[]; industries: string[]; geographies: string[]; count: number; exclude: string[]; about?: string; minEmployees?: number; angle?: string };
+/** Extra research rules from the campaign prompt: business models, other company filters, and the marketer's own words. */
+type Research = { businessModels?: string[]; criteria?: string[]; brief?: string };
+type CompanyQuery = { products: string[]; industries: string[]; geographies: string[]; count: number; exclude: string[]; about?: string; minEmployees?: number; angle?: string } & Research;
 const companyPrompt = (q: CompanyQuery, count: number) => `Find ${count} real companies that are a good fit to buy this product from mFilterIt.
 
 Product(s): ${q.products.join(', ') || 'not set'}
 ${q.about ? `What the product does: ${q.about}\n` : ''}Industries: ${q.industries.join(', ') || 'any'}
 Region: ${q.geographies.join(', ') || 'any'}
-${q.minEmployees ? `Company size: only companies with ${q.minEmployees} or more employees.\n` : ''}${q.angle ? `Focus on: ${q.angle}\n` : ''}${q.exclude.length ? `Leave out these websites (already in the list): ${q.exclude.slice(0, 300).join(', ')}\n` : ''}
+${q.businessModels?.length ? `Business models: ${q.businessModels.join(', ')}\n` : ''}${q.criteria?.length ? `The companies must also match ALL of these: ${q.criteria.join('; ')}\n` : ''}${q.brief ? `The marketer's research request (follow what it asks about the companies): "${q.brief.slice(0, 800)}"\n` : ''}${q.minEmployees ? `Company size: only companies with ${q.minEmployees} or more employees.\n` : ''}${q.angle ? `Focus on: ${q.angle}\n` : ''}${q.exclude.length ? `Leave out these websites (already in the list): ${q.exclude.slice(-300).join(', ')}\n` : ''}
 Rules:
 - Use web search. Only list companies you found on a page in your search results.
-- Each company must operate in the region and industry above.
+- Each company must operate in the region and industry above${q.criteria?.length ? ' and match every rule above' : ''}.
 - "domain" is the company's own website domain (like example.com). Do not guess it.
 - "source_url" must be the exact URL of the search result page where you found the company.
 ${q.minEmployees ? `- "employees" is the employee count stated on a page you found (LinkedIn company page, official website, Crunchbase, a news article). "employee_source_url" is that page's exact URL. If no page states it, leave the company out.\n` : ''}- If you find fewer than ${count}, return fewer. Never make up a company or a number.
@@ -224,16 +226,32 @@ export async function findCompaniesWithAi(q: CompanyQuery) {
   throw Object.assign(new Error('No AI is connected for company search. Add an OpenAI or Gemini key in Settings → Integrations → All tools.'), { code: 503 });
 }
 
-type FindQuery = { products: string[]; industries: string[]; geographies: string[]; exclude: string[]; about?: string; minEmployees?: number };
+type FindQuery = { products: string[]; industries: string[]; geographies: string[]; exclude: string[]; about?: string; minEmployees?: number } & Research;
 type FindFn = (q: FindQuery & { count: number; angle?: string }) => Promise<{ companies: FoundCompany[]; dropped: any[]; searches: number; model: string; provider?: string }>;
+/** Most companies one campaign can ask for. */
+export const MAX_COMPANY_TARGET = 2000;
+const BASE_ANGLES = ['the best-known and largest companies', 'established mid-sized companies', 'fast-growing or recently expanded companies', 'companies that advertise heavily online or run large apps or e-commerce sites', 'regional leaders and well-funded challengers', 'listed or large private companies in these industries',
+  'companies not yet listed that hire or expand in this region', 'subsidiaries of international groups operating in this region', 'companies recently in business news', 'companies with large digital marketing budgets',
+  'family-owned or group companies', 'companies headquartered outside the capital or main city', 'companies that raised funding in the last 3 years', 'companies with many branches, stores or outlets', 'companies in industry association member lists', 'companies on rankings and "top companies" lists'];
+/** Search angles: the base angles, then each one narrowed to one industry and one country, so a big list keeps finding new
+ *  companies. `offset` turns the list so the next call starts with angles not used yet. Pure (tested). */
+export function searchAngles(q: Pick<FindQuery, 'industries' | 'geographies'>, offset = 0) {
+  const out = [...BASE_ANGLES];
+  const inds = q.industries.length ? q.industries : [''], geos = q.geographies.length ? q.geographies : [''];
+  if (inds.length > 1 || geos.length > 1) for (const g of geos) for (const i of inds) for (const a of BASE_ANGLES) out.push(`${a}${i ? `, only in ${i}` : ''}${g ? `, only in ${g}` : ''}`);
+  const k = ((offset % out.length) + out.length) % out.length;
+  return [...out.slice(k), ...out.slice(0, k)];
+}
 /**
  * Keeps searching until `target` companies qualify (real website, source page, employee count >= minimum
- * shown on a page from the search), or the search stops finding new ones. First 3 searches run at the same
- * time from different angles; then top-up searches leave out what was already found. Honest about shortfalls.
+ * shown on a page from the search), or the time runs out, or a wave finds nothing new. Searches run in waves of
+ * ABM_AI_CONCURRENCY (default 8, 6 to 16) at once, each from a different angle, asking for more than needed
+ * because some are dropped. Later waves leave out what was already found. Honest about shortfalls.
  */
 export async function findManyCompanies(q: FindQuery & { target: number; timeBudgetMs?: number }, find: FindFn = findCompaniesWithAi) {
-  // Hard time limit for the whole step (default 60 s, COMPANY_SEARCH_BUDGET_MS). Whatever verified companies
-  // came back by then are returned; searches still running are left behind. Source rules are unchanged.
+  // Time limit for one call (default 60 s, COMPANY_SEARCH_BUDGET_MS). Whatever verified companies came back by then
+  // are returned; searches still running are left behind. The app calls again for the rest. Source rules are unchanged.
+  const target = Math.max(1, Math.min(MAX_COMPANY_TARGET, Math.round(q.target) || 1));
   const started = Date.now(); const budget = q.timeBudgetMs ?? (Number(process.env.COMPANY_SEARCH_BUDGET_MS) || 60_000);
   const left = () => budget - (Date.now() - started);
   const found = new Map<string, FoundCompany>(); const dropped: any[] = []; let searches = 0, rounds = 0; let model = companyProvider() === 'OpenAI' ? OPENAI_MODEL() : GEMINI_MODEL(); let provider = companyProvider() || 'AI';
@@ -244,21 +262,20 @@ export async function findManyCompanies(q: FindQuery & { target: number; timeBud
     const t = setTimeout(() => { timedOut++; resolve(); }, Math.max(0, left()));
     find(qq).then(r => { if (left() >= 0) add(r); }, e => errors.push(String(e?.message || e))).finally(() => { clearTimeout(t); resolve(); });
   });
-  // Six small searches at the same time: each does few web searches and answers sooner.
-  const per = Math.min(50, Math.max(8, Math.ceil(q.target / 5) + 2));
-  const angles = ['the best-known and largest companies', 'established mid-sized companies', 'fast-growing or recently expanded companies', 'companies that advertise heavily online or run large apps or e-commerce sites', 'regional leaders and well-funded challengers', 'listed or large private companies in these industries'];
-  await Promise.all(angles.map(angle => run({ ...q, count: per, angle, exclude: q.exclude })));
-  rounds += angles.length;
-  // Top-ups only when there is still time for a search to finish (25 s+).
-  const topUpAngles = ['companies not yet listed that hire or expand in this region', 'subsidiaries of international groups operating in this region', 'companies recently in business news', 'companies with large digital marketing budgets'];
-  let stale = 0;
-  while (found.size < q.target && stale < 1 && rounds < 10 && left() > 25_000) {
-    const before = found.size; const exclude = [...q.exclude, ...found.keys()];
-    const count = Math.min(20, Math.ceil((q.target - found.size) / 2) + 3);
-    await Promise.all([0, 1].map(k => run({ ...q, count, angle: topUpAngles[(rounds + k) % topUpAngles.length], exclude })));
-    rounds += 2; stale = found.size > before ? 0 : stale + 1;
+  const width = Math.max(6, Math.min(16, Number(process.env.ABM_AI_CONCURRENCY) || 8));
+  const angles = searchAngles(q, q.exclude.length);
+  let stale = 0, next = 0;
+  // The first wave always runs; later waves only when there is still time for a search to finish (25 s+).
+  while (found.size < target && stale < 1 && rounds < 400 && (rounds === 0 || left() > 25_000)) {
+    const need = target - found.size; const before = found.size;
+    // Ask for ~1.8x what is still needed (some are dropped for missing pages), 8 to 25 per search.
+    const per = Math.min(25, Math.max(8, Math.ceil(need * 1.8 / width)));
+    const n = rounds === 0 ? width : Math.min(width, Math.max(2, Math.ceil(need * 1.8 / per)));
+    const exclude = [...q.exclude, ...found.keys()];
+    await Promise.all(Array.from({ length: n }, () => run({ ...q, count: per, angle: angles[next++ % angles.length], exclude })));
+    rounds += n; stale = found.size > before ? 0 : stale + 1;
   }
   if (!found.size && errors.length) throw Object.assign(new Error(errors[0]), { code: 502 });
   if (!found.size && timedOut) throw Object.assign(new Error(`No company search finished within ${Math.round(budget / 1000)} s. Try again, or raise COMPANY_SEARCH_BUDGET_MS.`), { code: 504 });
-  return { companies: [...found.values()].slice(0, Math.max(q.target, found.size)), dropped, searches, rounds, model, provider, target: q.target, short: found.size < q.target, timed_out_searches: timedOut };
+  return { companies: [...found.values()].slice(0, target), dropped, searches, rounds, model, provider, target, short: found.size < target, timed_out_searches: timedOut };
 }
