@@ -210,7 +210,7 @@ export function registerCampaignFlowRoutes(app: Express, store: Store, deps: Flo
   app.post('/api/abm-manager/plans/:id/flow/companies-ai', async (req, res) => {
     try {
       const plan = await loadPlan(req.params.id); const cid = plan.campaign_id;
-      if (!deps.aiCompanies?.configured()) throw err(503, 'No AI is connected for company search. Add OPENAI_API_KEY (or GEMINI_API_KEY) to app/.env and restart.');
+      if (!deps.aiCompanies?.configured()) throw err(503, 'No AI is connected for company search. Add an OpenAI or Gemini key in Settings → Integrations → All tools.');
       const target = Math.max(MIN_COMPANIES, Math.min(200, Number(req.body?.count) || Number(plan.company_count) || MIN_COMPANIES));
       const minEmployees = minEmployeesFrom(plan.company_size);
       const accounts = await store.getCollection<any>('target_accounts');

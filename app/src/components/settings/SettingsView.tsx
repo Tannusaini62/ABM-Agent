@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { SenderAccountsSettings } from './SenderAccountsSettings';
 import { IntegrationsSettings } from './IntegrationsSettings';
+import { AllToolsSettings } from './AllToolsSettings';
 import { GoogleDriveCard } from './GoogleDriveCard';
 import { DataStorageStatus } from './DataStorageStatus';
 import { OutlookCard } from './OutlookCard';
@@ -35,6 +36,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [activeTab, setActiveTab] = useState<
     'general' | 'integrations' | 'ai' | 'database' | 'email' | 'research' | 'agent' | 'security'
   >(initialTab);
+  const [integrationsTab, setIntegrationsTab] = useState<'tools' | 'connections'>('tools');
 
   const [settings, setSettings] = useState<SystemSettings>({
     general: {
@@ -221,85 +223,27 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
         {/* TAB: Integrations */}
         {activeTab === 'integrations' && (
-          <><OutlookCard /><GoogleDriveCard /><IntegrationsSettings /></>
+          <div className="space-y-4">
+            <div className="flex items-center gap-1 bg-[#F4F1F8] p-1 rounded-lg w-fit">
+              {([['tools', 'All tools (API keys)'], ['connections', 'Connections']] as const).map(([id, label]) => (
+                <button key={id} type="button" onClick={() => setIntegrationsTab(id)}
+                  className={`px-3 py-1.5 text-xs rounded-md ${integrationsTab === id ? 'bg-white text-[#530093] font-semibold shadow-xs' : 'text-[#5E5870] hover:text-[#1C1726]'}`}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            {integrationsTab === 'tools' ? <AllToolsSettings /> : <><OutlookCard /><GoogleDriveCard /><IntegrationsSettings /></>}
+          </div>
         )}
         {activeTab === 'ai' && (
           <div className="space-y-4">
             <div>
-              <h3 className="text-sm font-semibold text-[#1C1726]">Google Gemini Configuration</h3>
+              <h3 className="text-sm font-semibold text-[#1C1726]">AI models</h3>
               <p className="text-xs text-[#5E5870]">
-                Underlying model parameters for ABM reasoning, account research synthesis, and email generation
+                Pick the AI for research, writing and the AI ABM Manager, and add each AI's key. Saved here, used at once.
               </p>
             </div>
-
-            <div className="p-4 rounded-xl bg-[#FAF8FC] border border-[#ECE4F3] space-y-3">
-              <div className="flex items-center justify-between">
-                <div>
-                  <span className="text-xs font-semibold text-[#1C1726]">API Key Status</span>
-                  <p className="text-[11px] text-[#5E5870]">
-                    Injected via secure environment variable GEMINI_API_KEY
-                  </p>
-                </div>
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  Configured in Secrets
-                </span>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-medium text-[#5E5870] mb-1">
-                  Masked Secret Token
-                </label>
-                <div className="flex items-center gap-2 font-mono text-xs text-[#1C1726] bg-white p-2 rounded-lg border border-[#ECE4F3]">
-                  <Lock className="w-3.5 h-3.5 text-[#5E5870]" />
-                  <span>{settings.aiConfiguration.maskedApiKey}</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-semibold text-[#1C1726] mb-1.5">
-                  Gemini Foundation Model
-                </label>
-                <select
-                  value={settings.aiConfiguration.model}
-                  onChange={(e) =>
-                    setSettings({
-                      ...settings,
-                      aiConfiguration: { ...settings.aiConfiguration, model: e.target.value },
-                    })
-                  }
-                  className="w-full px-3 py-2 text-xs rounded-lg border border-[#ECE4F3] bg-white text-[#1C1726] focus:border-[#530093] focus:outline-none"
-                >
-                  <option value="gemini-2.5-flash">gemini-2.5-flash (Recommended for ABM Agent & Tools)</option>
-                  <option value="gemini-2.5-pro">gemini-2.5-pro (Deep Account Dossier Analysis)</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-[#1C1726] mb-1.5">
-                  Temperature ({settings.aiConfiguration.temperature})
-                </label>
-                <input
-                  type="range"
-                  min="0"
-                  max="1"
-                  step="0.05"
-                  value={settings.aiConfiguration.temperature}
-                  onChange={(e) =>
-                    setSettings({
-                      ...settings,
-                      aiConfiguration: {
-                        ...settings.aiConfiguration,
-                        temperature: parseFloat(e.target.value),
-                      },
-                    })
-                  }
-                  className="w-full accent-[#530093]"
-                />
-              </div>
-            </div>
+            <AllToolsSettings only={['ai_choice', 'openai', 'gemini', 'claude']} />
           </div>
         )}
 

@@ -12,6 +12,8 @@ const effort = () => (['low', 'medium', 'high'].includes(String(process.env.ANTH
 
 let client: Anthropic | null = null;
 const anthropic = () => (client ||= new Anthropic({ timeout: 120_000, maxRetries: 1 }));
+/** Called when ANTHROPIC_* keys change in Settings, so the next call uses the new key. */
+export const resetClaudeClient = () => { client = null; };
 
 export interface FastAiResult {
   text: string; provider: 'Claude'; model: string;
@@ -44,9 +46,9 @@ export function readClaudeBlocks(blocks: any[]) {
   return { text, sources };
 }
 
-export async function claudeGenerate(o: { prompt: string; system?: string; search?: boolean; json?: boolean; fast?: boolean; maxSearches?: number; maxTokens?: number }): Promise<FastAiResult> {
+export async function claudeGenerate(o: { prompt: string; system?: string; search?: boolean; json?: boolean; fast?: boolean; maxSearches?: number; maxTokens?: number; model?: string }): Promise<FastAiResult> {
   if (!claudeOn()) throw new Error('ANTHROPIC_API_KEY is not set');
-  const model = o.fast ? fastModel() : researchModel();
+  const model = o.model || (o.fast ? fastModel() : researchModel());
   // Server-side fallback on a refusal is offered for the Opus/Sonnet 5.5 family, not for Haiku.
   const fallback = /claude-(opus|sonnet|fable)/.test(model) ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' } : {};
   const system = [o.system || '', o.json ? 'Reply with only valid JSON, no text before or after it.' : '', `Today is ${new Date().toISOString().slice(0, 10)}.`].filter(Boolean).join('\n');

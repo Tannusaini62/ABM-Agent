@@ -1,7 +1,7 @@
 import axios from 'axios';
 import crypto from 'crypto';
 import express, { Request, Response } from 'express';
-import { noteLogin, getAppUser, checkPassword, checkRecoveryCode, setPassword, roleOf, listAppUsers, saveAppUser, deleteAppUser, ROLES, knownLoginEmail, resetToken, readResetToken, requireSession, issueSession, clearSession, readSession, emailAllowed, authRequired, isHostedProduction, passwordLoginConfigured, loginConfigured, refreshUsersFlag, needsFirstAdmin, createFirstAdmin, requireCronSecret } from './src/server/auth.js';
+import { noteLogin, getAppUser, checkPassword, checkRecoveryCode, setPassword, roleOf, listAppUsers, saveAppUser, deleteAppUser, ROLES, knownLoginEmail, resetToken, readResetToken, requireSession, issueSession, clearSession, readSession, emailAllowed, authRequired, isHostedProduction, passwordLoginConfigured, loginConfigured, refreshUsersFlag, needsFirstAdmin, createFirstAdmin, requireCronSecret, appSecret } from './src/server/auth.js';
 import { GoogleGenAI } from '@google/genai';
 import { registerKnowledgeBaseRoutes, searchKnowledge, allowedLinks, sanitizeLinks, type KbHit } from './src/server/knowledgeBase.js';
 import { registerCampaignExecutionRoutes, createApproval, consumeApproval } from './src/server/campaignExecution.js';
@@ -13,6 +13,7 @@ import { registerProductKnowledgeRoutes, approvedEntries } from './src/server/pr
 import { registerCampaignHubRoutes } from './src/server/campaignOverview.js';
 import { flowChecker, registerFlowCheckRoutes } from './src/server/flowChecker.js';
 import { registerCampaignFlowRoutes, normTitle, sameProduct } from './src/server/campaignFlow.js';
+import { loadToolKeysSync, registerToolKeyRoutes } from './src/server/toolKeys.js';
 import OpenAI from 'openai';
 import dotenv from 'dotenv';
 import { execSync } from 'child_process';
@@ -36,6 +37,8 @@ process.on('uncaughtException', (err: any) => {
 // Permanent keys file outside the code folder (survives Codespace rebuilds and re-clones).
 // Values in app/.env or real environment variables win; this only fills in what is missing.
 dotenv.config({ path: process.env.MFILTERIT_CONFIG_DIR ? path.join(process.env.MFILTERIT_CONFIG_DIR, '.env') : (fs.existsSync('/workspaces') ? '/workspaces/.mfilterit-config/.env' : path.join(process.env.HOME || '', '.mfilterit', '.env')) });
+// Keys saved in Settings → Integrations → All tools win over .env (and need no restart). See toolKeys.ts.
+loadToolKeysSync();
 
 // Nodemailer Transporter configuration
 let emailTransporter: any = null;
@@ -138,7 +141,7 @@ app.use(async (req, res, next) => {
 
 const PORT = parseInt(process.env.PORT || '3000', 10);
 
-import { TableStore, db } from './src/server/tableStore.js';
+import { TableStore, db, dbConfigured } from './src/server/tableStore.js';
 import { mysqlConfigured, mysqlInfo, mysqlPing } from './src/server/mysqlStore.js';
 import { driveConfigured, driveSelfTest, ensureLayout, saveFile as driveSave, uploadFile as driveUpload } from './src/server/googleDrive.js';
 import { registerDriveOAuthRoutes, loadDriveConnection } from './src/server/driveOAuth.js';
@@ -149,7 +152,7 @@ import { countedEvents } from './src/server/emailTracking.js';
 import { activityMiddleware, logActivity, listActivity } from './src/server/activityLog.js';
 import { registerEmailAiDesign } from './src/server/emailAiDesign.js';
 import { claudeConfigured, findCompaniesWithClaude, findManyCompanies, aiCompaniesConfigured, companyProvider } from './src/server/claudeCompanies.js';
-import { claudeOn, claudeGenerate, researchModel, fastModel, toGroundingCandidate } from './src/server/fastAi.js';
+import { claudeOn, claudeGenerate, researchModel, fastModel, toGroundingCandidate, resetClaudeClient } from './src/server/fastAi.js';
 import { registerImageStudioRoutes } from './src/server/imageStudio.js';
 import { renderEmailBanner } from './src/server/brandImages.js';
 import { registerMailChainRoutes, chainId, stepOf, followUpBrief } from './src/server/mailChain.js';
@@ -178,7 +181,7 @@ export function assertDb(res?: Response): boolean {
 }
 
 // Initialize server-side Gemini AI client
-const geminiApiKey = process.env.GEMINI_API_KEY;
+let geminiApiKey = process.env.GEMINI_API_KEY;
 let apolloApiKey = process.env.APOLLO_API_KEY || '';
 let currentApolloAccountId = 'apol_' + (apolloApiKey ? crypto.createHash('md5').update(apolloApiKey).digest('hex').substring(0, 10) : 'default');
 let mailchimpApiKey = process.env.MAILCHIMP_API_KEY || '';
@@ -186,7 +189,10 @@ let mailchimpServerPrefix = process.env.MAILCHIMP_SERVER_PREFIX || (process.env.
 let currentMailchimpAccountId = 'mailchimp_acc_default';
 
 let aiClient: GoogleGenAI | null = null;
-if (geminiApiKey) {
+function initGeminiClient() {
+  geminiApiKey = process.env.GEMINI_API_KEY;
+  aiClient = null;
+  if (!geminiApiKey) return;
   try {
     aiClient = new GoogleGenAI({
       apiKey: geminiApiKey,
@@ -201,6 +207,7 @@ if (geminiApiKey) {
     console.warn('[Gemini] Init warning:', err);
   }
 }
+initGeminiClient();
 
 // Local fallback store file path for persistent offline dev state
 
@@ -3263,14 +3270,14 @@ async function callOpenRouter(prompt: string, systemInstruction?: string): Promi
   return { text, provider: 'OpenRouter', model: 'x-ai/grok-2' };
 }
 
-const openAiClient = process.env.OPENAI_API_KEY ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY }) : null;
+let openAiClient = process.env.OPENAI_API_KEY ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY }) : null;
 
-async function callOpenAI(prompt: string, systemInstruction?: string, tools?: any[]): Promise<{ text: string; provider: string; model: string; toolCalls?: any[] }> {
+async function callOpenAI(prompt: string, systemInstruction?: string, tools?: any[], modelOverride?: string): Promise<{ text: string; provider: string; model: string; toolCalls?: any[] }> {
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) throw new Error('OpenAI API Key not configured');
 
   const openai = openAiClient || new OpenAI({ apiKey });
-  const model = process.env.OPENAI_MODEL || 'gpt-4o';
+  const model = modelOverride || process.env.OPENAI_MODEL || 'gpt-4o';
 
   const messages: any[] = [];
   if (systemInstruction) {
@@ -3301,11 +3308,22 @@ export const aiErrorSummary = () => {
 };
 
 let claudeKeyRejected = false;
+/** The AI chosen in Settings (AI_PROVIDER, or ABM_MANAGER_LLM for the AI ABM Manager), when it is connected; else 'auto'. */
+function chosenProvider(pref?: string): 'auto' | 'openai' | 'gemini' | 'claude' {
+  const p = String(pref || process.env.AI_PROVIDER || '').toLowerCase();
+  if (p === 'openai' && process.env.OPENAI_API_KEY) return 'openai';
+  if (p === 'gemini' && aiClient) return 'gemini';
+  if (p === 'claude' && claudeOn() && !claudeKeyRejected) return 'claude';
+  return 'auto';
+}
 async function callGemini(params: any, maxRetries = 2) {
   // GEMINI_MODEL (env) overrides the per-call model names hardcoded across this file.
   // Verify the value with GET /api/health/ai before relying on it.
+  // params.provider / params.modelOverride: the AI and model picked in Settings (AI ABM Manager).
+  const provider = chosenProvider(params.provider);
+  const modelOverride: string | undefined = params.modelOverride || undefined;
   const defaultModel = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
-  const requestedModel = process.env.GEMINI_MODEL || params.model || defaultModel;
+  const requestedModel = (provider === 'gemini' && modelOverride) || process.env.GEMINI_MODEL || params.model || defaultModel;
   const isWebResearch = !!params.config?.tools?.some((t: any) => t.googleSearch);
   
   // Inject research policy if system instruction exists or if it looks like research
@@ -3334,11 +3352,14 @@ TRUSTWORTHY RESEARCH RULES:
   if (typeof params.contents === 'string' && !params.noClaude) {
     const sys = typeof params.config?.systemInstruction === 'string' ? params.config.systemInstruction : undefined;
     const wantsJson = params.config?.responseMimeType === 'application/json';
-    if (claudeOn() && !claudeKeyRejected) {
+    // OpenAI or Gemini picked in Settings: Claude is skipped. Gemini picked: OpenAI is skipped too (used only if Gemini fails).
+    const skipClaude = provider === 'openai' || provider === 'gemini';
+    const skipOpenAI = provider === 'gemini';
+    if (claudeOn() && !claudeKeyRejected && !skipClaude) {
       // One retry on a temporary error; then OpenAI, then Gemini.
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
-          const r = await claudeGenerate({ prompt: params.contents, system: sys, search: isWebResearch, json: wantsJson, fast: !!params.fast });
+          const r = await claudeGenerate({ prompt: params.contents, system: sys, search: isWebResearch, json: wantsJson, fast: !!params.fast, model: provider === 'claude' ? modelOverride : undefined });
           return { text: r.text, provider: r.provider, model: r.model, candidates: r.candidates };
         } catch (e: any) {
           noteAiError(`Claude ${isWebResearch ? '(with web search)' : ''}: ${String(e?.message || e).replace(/\s+/g, ' ')}`);
@@ -3350,10 +3371,10 @@ TRUSTWORTHY RESEARCH RULES:
       }
     }
     // Research that needs sources: OpenAI with its web search, when Claude failed. Its cited pages are the sources.
-    if (process.env.OPENAI_API_KEY && isWebResearch) {
+    if (process.env.OPENAI_API_KEY && isWebResearch && !skipOpenAI) {
       try {
         const oa: any = openAiClient || new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-        const r: any = await withTimeout(oa.responses.create({ model: process.env.OPENAI_RESEARCH_MODEL || process.env.OPENAI_MODEL || 'gpt-4o', tools: [{ type: 'web_search' }],
+        const r: any = await withTimeout(oa.responses.create({ model: (provider === 'openai' && modelOverride) || process.env.OPENAI_RESEARCH_MODEL || process.env.OPENAI_MODEL || 'gpt-4o', tools: [{ type: 'web_search' }],
           instructions: [sys, wantsJson ? 'Reply with only valid JSON, no text before or after it.' : ''].filter(Boolean).join('\n'), input: params.contents }), 120000, 'OpenAI web search timed out after 120 seconds');
         const text = String(r.output_text || '');
         const sources: { url: string; title: string | null; page_age: string | null }[] = [];
@@ -3361,8 +3382,8 @@ TRUSTWORTHY RESEARCH RULES:
         if (text.trim()) return { text, provider: 'OpenAI', model: r.model, candidates: [toGroundingCandidate(text, sources)] };
       } catch (e: any) { noteAiError(`OpenAI (with web search): ${String(e?.message || e).replace(/\s+/g, ' ')}`); }
     }
-    if (process.env.OPENAI_API_KEY && !isWebResearch) {
-      try { const r = await withTimeout(callOpenAI(params.contents, sys), 60000, 'OpenAI timed out after 60 seconds'); if (r?.text) return r; }
+    if (process.env.OPENAI_API_KEY && !isWebResearch && !skipOpenAI) {
+      try { const r = await withTimeout(callOpenAI(params.contents, sys, undefined, provider === 'openai' ? modelOverride : undefined), 60000, 'OpenAI timed out after 60 seconds'); if (r?.text) return r; }
       catch (e: any) { noteAiError(`OpenAI: ${String(e?.message || e).replace(/\s+/g, ' ')}`); }
     }
     // Order: Claude, then OpenAI, then Gemini. Only when Gemini is not set up either is the "try again" notice returned.
@@ -8774,6 +8795,45 @@ app.get('/t/c/:token/:linkId', async (req: Request, res: Response) => {
     }
   } catch { /* no backup available */ }
 })();
+// Settings → Integrations → All tools: keys saved there are applied at once (no restart, no .env edit).
+function rebuildToolClients(changed: string[]) {
+  const has = (re: RegExp) => changed.some(k => re.test(k));
+  if (has(/^GEMINI_/)) { initGeminiClient(); exhaustedGeminiModels.clear(); noThinkingModels.clear(); googleSearchQuotaExhausted = false; }
+  if (has(/^GEMINI_EMAIL_API_KEY$/)) (globalThis as any).__rebuildEmailClients?.();
+  if (has(/^OPENAI_API_KEY$/)) openAiClient = process.env.OPENAI_API_KEY ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY }) : null;
+  if (has(/^ANTHROPIC_/)) { claudeKeyRejected = false; resetClaudeClient(); }
+  if (has(/^APOLLO_API_KEY$/)) {
+    const vault = readVault()?.apollo_config;
+    apolloApiKey = process.env.APOLLO_API_KEY || (vault?.connected !== false ? vault?.api_key : '') || '';
+    currentApolloAccountId = 'apol_' + (apolloApiKey ? crypto.createHash('md5').update(apolloApiKey).digest('hex').substring(0, 10) : 'default');
+  }
+  if (has(/^MAILCHIMP_/)) {
+    const vault = readVault()?.mailchimp_config;
+    mailchimpApiKey = process.env.MAILCHIMP_API_KEY || (vault?.connected !== false ? vault?.api_key : '') || '';
+    mailchimpServerPrefix = process.env.MAILCHIMP_SERVER_PREFIX || (process.env.MAILCHIMP_API_KEY ? process.env.MAILCHIMP_API_KEY.split('-')[1] : vault?.server_prefix) || 'us11';
+  }
+  if (has(/^SMTP_/)) emailTransporter = null;
+  recentAiErrors.length = 0;
+  console.log(`[Tool keys] applied: ${changed.join(', ')}`);
+}
+registerToolKeyRoutes(app, {
+  db, dbConfigured, secret: appSecret,
+  onChange: rebuildToolClients,
+  requireAdmin: async (req, res) => {
+    const u = readSession(req);
+    if (!u) { if (!authRequired()) return 'local'; res.status(401).json({ error: true, message: 'Please log in.' }); return null; }
+    if (authRequired() && (await roleOf(u.email)) !== 'admin') { res.status(403).json({ error: true, message: 'Only an admin can change API keys.' }); return null; }
+    return u.email;
+  },
+  test: {
+    smtp: async () => {
+      const t = nodemailer.createTransport({ host: process.env.SMTP_HOST, port: parseInt(process.env.SMTP_PORT || '587', 10), secure: process.env.SMTP_SECURE === 'true',
+        auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } : undefined, connectionTimeout: 10_000 } as any);
+      await t.verify(); return 'Connected';
+    },
+  },
+  log: (action, details) => logAgentActivity({ action, status: 'completed', tool_used: 'settings', details }).catch(() => {}),
+});
 app.get('/api/health/integrations', (_req: Request, res: Response) => {
   const v = readVault();
   res.json({
@@ -8973,19 +9033,37 @@ const emailFacts = registerEmailFactsRoutes(app, dataStore as any, {
 });
 
 // AI ABM Manager: one prompt -> stored campaign plan -> automated workflow.
+/** The AI ABM Manager's AI and model from Settings (empty = same as the main AI). */
+const abmManagerAi = () => ({ provider: process.env.ABM_MANAGER_LLM || undefined, modelOverride: process.env.ABM_MANAGER_MODEL || undefined });
+app.get('/api/abm-manager/ai', (_req: Request, res: Response) => {
+  const p = chosenProvider(process.env.ABM_MANAGER_LLM);
+  const names: Record<string, string> = { openai: 'OpenAI', gemini: 'Gemini', claude: 'Claude' };
+  const auto = claudeOn() && !claudeKeyRejected ? 'claude' : process.env.OPENAI_API_KEY ? 'openai' : aiClient ? 'gemini' : null;
+  const used = p === 'auto' ? auto : p;
+  res.json({ chosen: process.env.ABM_MANAGER_LLM || process.env.AI_PROVIDER || 'auto', using: used ? names[used] : null,
+    model: process.env.ABM_MANAGER_MODEL || (used === 'openai' ? process.env.OPENAI_MODEL || 'gpt-4o' : used === 'gemini' ? process.env.GEMINI_MODEL || 'gemini-3.8-flash' : used === 'claude' ? fastModel() : null) });
+});
 registerAutopilotRoutes(app, dataStore as any);
 registerAbmManagerRoutes(app, dataStore as any, {
   extract: async (prompt) => {
     // Claude reads the request when it is connected; Gemini otherwise.
     // callGemini tries Claude first, then OpenAI, then Gemini.
-    const r: any = await callGemini({ fast: true, contents: prompt, config: { responseMimeType: 'application/json', systemInstruction: 'You extract campaign settings from a marketer request. Use only what the request states. Return JSON only.' } });
-    if (r?.fallback || !r?.text) throw new Error(`AI is not available right now (${r?.errors || 'no response'}). Set ANTHROPIC_API_KEY (Claude) or GEMINI_API_KEY on the server; see /api/health/ai.`);
+    // The AI and model picked in Settings → Integrations → All tools (ABM_MANAGER_LLM / ABM_MANAGER_MODEL) go first.
+    const r: any = await callGemini({ fast: true, ...abmManagerAi(), contents: prompt, config: { responseMimeType: 'application/json', systemInstruction: 'You extract campaign settings from a marketer request. Use only what the request states. Return JSON only.' } });
+    if (r?.fallback || !r?.text) throw new Error(`AI is not available right now (${r?.errors || 'no response'}). Add an OpenAI or Gemini key in Settings → Integrations → All tools.`);
     const m = String(r.text).match(/\{[\s\S]*\}/); if (!m) throw new Error('The AI reply could not be read. Try again.');
     return JSON.parse(m[0]);
   },
   // Facts about the companies of people named in the prompt (country, industry, best products). Claude with web search.
   namedFacts: async (prompt) => {
-    if (!claudeOn()) return null;
+    const p = chosenProvider(process.env.ABM_MANAGER_LLM);
+    if (!claudeOn() || claudeKeyRejected || p === 'openai' || p === 'gemini') {
+      // No Claude (or another AI picked in Settings): the picked AI with web search (OpenAI web search / Gemini Google Search).
+      if (p === 'auto' && !process.env.OPENAI_API_KEY && !aiClient) return null;
+      const r: any = await callGemini({ ...abmManagerAi(), contents: prompt, config: { tools: [{ googleSearch: {} }], systemInstruction: 'You fill B2B campaign fields from public facts about named companies. Return JSON only. Never invent.' } });
+      if (r?.fallback || !r?.text) return null;
+      const m = String(r.text).match(/\{[\s\S]*\}/); return m ? JSON.parse(m[0]) : null;
+    }
     const c = await claudeGenerate({ prompt, json: true, search: true, maxSearches: 3, maxTokens: 2000, system: 'You fill B2B campaign fields from public facts about named companies. Return JSON only. Never invent.' });
     const m = String(c.text).match(/\{[\s\S]*\}/); return m ? JSON.parse(m[0]) : null;
   },
@@ -9012,7 +9090,7 @@ registerAbmManagerRoutes(app, dataStore as any, {
   interpretChange: async (prompt) => {
     const system = 'You turn a marketer request into exact campaign changes. Change only what is asked. Return JSON only.';
     let text = '';
-    { const r: any = await callGemini({ fast: true, contents: prompt, config: { responseMimeType: 'application/json', systemInstruction: system } }); if (r?.fallback) throw new Error('AI is not available right now.'); text = r?.text || ''; }
+    { const r: any = await callGemini({ fast: true, ...abmManagerAi(), contents: prompt, config: { responseMimeType: 'application/json', systemInstruction: system } }); if (r?.fallback) throw new Error('AI is not available right now.'); text = r?.text || ''; }
     const m = String(text).match(/\{[\s\S]*\}/); if (!m) throw new Error('The AI reply could not be read. Try again.');
     return JSON.parse(m[0]);
   },
@@ -12174,9 +12252,11 @@ async function writeWithClaude(prompt: string): Promise<{ text: string; model: s
   return { text: (d.content || []).filter((c: any) => c.type === 'text').map((c: any) => c.text).join(''), model: d.model || CLAUDE_EMAIL_MODEL };
 }
 // Extra Gemini key(s) for email writing. Tried first; the main GEMINI_API_KEY is the fallback.
-const EMAIL_GEMINI_KEYS = [process.env.GEMINI_EMAIL_API_KEY, process.env.GEMINI_API_KEY_2, ...(process.env.GEMINI_API_KEYS || '').split(',')]
+const emailGeminiKeys = () => [process.env.GEMINI_EMAIL_API_KEY, process.env.GEMINI_API_KEY_2, ...(process.env.GEMINI_API_KEYS || '').split(',')]
   .map(k => String(k || '').trim()).filter(k => k && k !== process.env.GEMINI_API_KEY);
-const emailClients = Array.from(new Set(EMAIL_GEMINI_KEYS)).map(k => new GoogleGenAI({ apiKey: k }));
+let emailClients = Array.from(new Set(emailGeminiKeys())).map(k => new GoogleGenAI({ apiKey: k }));
+/** Rebuilds the extra email Gemini clients after keys change in Settings. */
+(globalThis as any).__rebuildEmailClients = () => { emailClients = Array.from(new Set(emailGeminiKeys())).map(k => new GoogleGenAI({ apiKey: k })); };
 async function writeWithEmailKeys(prompt: string, models: string[]): Promise<{ text: string; model: string } | null> {
   for (const [i, cl] of emailClients.entries()) for (const model of models) {
     try {
