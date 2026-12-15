@@ -13,7 +13,8 @@ const draft = (id: string, email: string) => ({ id, campaign_id: 'camp1', to_ema
   utm: { 'https://www.mfilterit.com/ad-fraud': utm, 'https://www.mfilterit.com/contact': cta },
   short: { 'https://www.mfilterit.com/ad-fraud': utm, 'https://www.mfilterit.com/contact': cta },
   html: `<img src="https://private-app.github.dev/brand/mfilterit-logo.png" alt="mFilterIt"><p>Hi</p><a href="${utm}">Ad Fraud</a> <a href="${cta}">Book a call</a>` });
-const db: Record<string, any[]> = { li_email_drafts: [draft('d1', 'a@org.com'), draft('d2', 'b@org.com')], li_email_events: [], email_unsubscribes: [{ email: 'b@org.com' }] };
+const db: Record<string, any[]> = { li_email_drafts: [draft('d1', 'a@org.com'), draft('d2', 'b@org.com')], li_email_events: [], email_unsubscribes: [{ email: 'b@org.com' }],
+  email_design: [{ id: 'default', click_tracking: true }] };   // this test covers counting clicks through the app
 // Slow store so concurrent writes would overwrite each other without the write lock.
 const pause = () => new Promise(r => setTimeout(r, 15));
 const store = { getCollection: async (n: string) => { await pause(); return JSON.parse(JSON.stringify(db[n] || [])); }, setCollection: async (n: string, r: any[]) => { await pause(); db[n] = JSON.parse(JSON.stringify(r)); } };

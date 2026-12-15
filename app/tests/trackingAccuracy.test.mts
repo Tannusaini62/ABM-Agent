@@ -47,6 +47,9 @@ assert(out.includes('href="mailto:sales@mfilterit.com?subject=Unsubscribe'), 'un
 assert(!out.includes('/api/t/o/'), 'no open image that would never load');
 const pub = O.trackedHtml('<a href="https://tinyurl.com/abc">Read</a>{{UNSUB}}', 'd1', 'https://go.mfilterit.com', { trackable: true });
 assert(pub.includes('https://go.mfilterit.com/api/t/c/') && pub.includes('/api/t/o/'), 'public address: click and open tracking are on');
+const direct = O.trackedHtml('<a href="https://www.brand.com/p?utm_source=abm_email&utm_medium=email">Read</a><a href="https://abm.tool.com/s/AbC123">Short</a>{{UNSUB}}', 'd1', 'https://abm.tool.com', { trackable: true, wrapClicks: false, website: 'https://www.brand.com', shortTargets: { AbC123: 'https://www.brand.com/x?utm_source=abm_email' } });
+assert(direct.includes('href="https://www.brand.com/p?utm_source=abm_email&utm_medium=email"') && !direct.includes('/api/t/c/'), 'click counting off: the link is your website with UTM, not the app address');
+assert(direct.includes('href="https://www.brand.com/x?utm_source=abm_email"') && !/href="https:\/\/abm\.tool\.com\/s\//.test(direct), 'click counting off: an app short link goes straight to its website page');
 assert(!(await T.isPublicBase('http://localhost:3000')), 'localhost is never public');
 process.env.APP_URL = 'https://abm.mfilterit.com';
 assert(await T.isPublicBase('https://abm.mfilterit.com'), 'APP_URL on your own domain is trusted as public');

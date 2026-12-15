@@ -321,7 +321,7 @@ export interface LinkRow { label: string; kind: string; href: string; short: boo
 const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content'];
 /** Every link in the email HTML, with the page it really opens and its UTM tags. `short` maps original -> link in the email,
  *  `tagged` maps original -> the UTM-tagged address (from the draft). The unsubscribe link is left out. */
-export function linkReport(html: string, short: Record<string, string> = {}, tagged: Record<string, string> = {}): LinkRow[] {
+export function linkReport(html: string, short: Record<string, string> = {}, tagged: Record<string, string> = {}, hosts: string[] = ['mfilterit.com']): LinkRow[] {
   const back = new Map<string, string>(); for (const [orig, s] of Object.entries(short || {})) back.set(s, orig);
   const rows: LinkRow[] = []; const seen = new Set<string>();
   const re = /<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi; let m: RegExpExecArray | null;
@@ -333,12 +333,12 @@ export function linkReport(html: string, short: Record<string, string> = {}, tag
     const final = tagged[orig] || (/utm_/.test(href) ? href : back.has(href) ? tagged[back.get(href)!] || href : href);
     const utm: Record<string, string> = {}; let host = '';
     try { const u = new URL(final); host = u.hostname; u.searchParams.forEach((v, k) => { if (k.startsWith('utm_')) utm[k] = v; }); } catch {}
-    const ours = /(^|\.)mfilterit\.com$/i.test(host);
+    const ours = hosts.some(h => host.toLowerCase() === h || host.toLowerCase().endsWith('.' + h));
     const missing = UTM_KEYS.filter(k => !utm[k]);
     const isShort = /tinyurl\.com|\/s\/[A-Za-z0-9]+$/.test(href);
     const kind = /display:inline-block;padding:1[24]px/.test(m[0]) ? 'button' : /contact-us/i.test(final) ? 'button' : 'link';
     rows.push({ label: text, kind, href, short: isShort, final_url: final, utm, ok: !ours || !missing.length,
-      problem: ours && missing.length ? `missing ${missing.join(', ')}` : !ours ? 'not an mfilterit.com page, so no UTM tags' : null });
+      problem: ours && missing.length ? `missing ${missing.join(', ')}` : !ours ? 'not a page on your website, so no UTM tags' : null });
   }
   return rows;
 }
