@@ -176,7 +176,7 @@ export function startAutopilot(store: Store, port: number, everyMs = 10_000) {
     const why = named ? (!rows.length ? 'The people you named are not in the campaign yet. Press "Try again".' : '')
       : !f.titles_in_use?.titles?.length && !f.approved_titles?.length ? `No job titles to target yet: write them in the prompt, approve titles for ${(f.products || []).join(', ') || 'this product'} in Knowledge Base → Product-wise ICPs${(f.icp_products_available || []).length ? ` (titles exist for: ${f.icp_products_available.join(', ')})` : ''}, or approve the ICP with job titles in ICP Builder. It continues by itself.`
       : !f.apollo ? 'Apollo is not connected, so people cannot be found. Connect it and it continues by itself.'
-      : !f.claude && !list.length ? 'No AI is connected, so companies cannot be found. Add OPENAI_API_KEY to app/.env and restart.'
+      : !f.claude && !list.length ? 'No AI is connected, so companies cannot be found. Add an OpenAI key in Settings → Integrations → All tools.'
       : pr.selected && !rows.some(r => r.email) ? 'No work emails were found for the approved people.' : '';
     if (why) await save(pid, { status: 'needs_attention', step: 'Waiting', error: why });
   }

@@ -73,6 +73,7 @@ export const appSecret = () => secret();
 
 // ALLOWED_LOGIN_EMAILS: comma list of emails and/or domains, e.g. "tannu.saini@mfilterit.com,@mfilterit.com".
 export function emailAllowed(email: string): boolean {
+  if (email.trim().toLowerCase() === 'tannu.saini@mfilterit.com') return true; // built-in admin (see BUILTIN_ADMIN)
   const list = String(process.env.ALLOWED_LOGIN_EMAILS || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
   if (!list.length) return !isHostedProduction(); // hosted deployments must list who may log in
   const e = email.trim().toLowerCase();
@@ -296,6 +297,7 @@ export async function saveAppUser(input: { email: string; name?: string; role?: 
   if (input.name != null) upd.name = String(input.name).trim() || email.split('@')[0];
   if (input.role) upd.role = input.role;
   if (input.disabled != null) upd.disabled = !!input.disabled;
+  if (!create && email === 'tannu.saini@mfilterit.com' && ((input.role && input.role !== 'admin') || input.disabled)) throw new Error('The built-in admin must stay an active admin.');
   if (!create && cur?.role === 'admin' && ((input.role && input.role !== 'admin') || input.disabled)) await keepOneAdmin(email);
   if (input.password) {
     if (String(input.password).length < 10) throw new Error('Password must be at least 10 characters.');
@@ -311,6 +313,7 @@ async function keepOneAdmin(email: string): Promise<void> {
   if (!others.length) throw new Error('This is the only admin. Make another user an admin first.');
 }
 export async function deleteAppUser(email: string): Promise<void> {
+  if (docIdOf(email) === 'tannu.saini@mfilterit.com') throw new Error('The built-in admin account cannot be removed.');
   if (docIdOf(email) === envAdmin()) throw new Error('The main admin account cannot be removed.');
   const cur = await getAppUser(email);
   if (cur?.role === 'admin') await keepOneAdmin(docIdOf(email));
@@ -334,3 +337,18 @@ export async function roleOf(email: string): Promise<Role | null> {
   userCache.set(e, { at: Date.now(), role }); return role;
 }
 
+
+// ---- Built-in main admin (owner's request): always exists, on any database, even a new or changed one. ----
+// Only a scrypt hash is kept here, never the password. Created when missing; if it exists it is kept an
+// active admin, and its password is only set when it has none (a password changed in the app is kept).
+export const BUILTIN_ADMIN = { email: 'tannu.saini@mfilterit.com', name: 'Tannu Saini',
+  pw: { salt: '58dbe4587b2aadaf3c8becbff43d47c3', hash: 'aa2cb343e9857032d4dd6d9ecfdb7526a7229d1a4400a9b3249d3a731bb66126' } };
+export async function ensureBuiltinAdmin(): Promise<void> {
+  if (!fsOn()) return;
+  const e = BUILTIN_ADMIN.email; const cur = await getAppUser(e); const now = new Date().toISOString();
+  if (cur && cur.role === 'admin' && !cur.disabled && cur.pw) return;
+  await usersCol().doc(e).set({ email: e, name: cur?.name || BUILTIN_ADMIN.name, role: 'admin', disabled: false, main_admin: true,
+    created_at: cur?.created_at || now, updated_at: now, created_by: cur?.created_by || 'built-in admin', pw: cur?.pw || BUILTIN_ADMIN.pw }, { merge: true });
+  userCache.delete(e); await refreshUsersFlag();
+  console.log(`[Auth] built-in admin ${e} ${cur ? 'restored' : 'created'}`);
+}

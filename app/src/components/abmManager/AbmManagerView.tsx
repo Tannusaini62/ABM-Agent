@@ -95,6 +95,9 @@ export function AbmManagerView({ onNavigate }: { onNavigate?: (view: string) => 
 
   const refresh = () => apiClient<any>('/api/abm-manager/plans').then(d => setPlans(d.plans || [])).catch(e => setMsg({ ok: false, text: e.message })).finally(() => setLoading(false));
   useEffect(() => { refresh(); }, []);
+  // Which AI reads the prompt (picked in Settings → Integrations → All tools → AI model choice).
+  const [ai, setAi] = useState<{ using: string | null; model: string | null } | null>(null);
+  useEffect(() => { apiClient<any>('/api/abm-manager/ai').then(setAi).catch(() => {}); }, []);
   const visible = useMemo(() => plans.filter(p => p.status !== 'cancelled'), [plans]);
   const open = useMemo(() => visible.find(p => p.id === openId) || null, [visible, openId]);
   const processRef = useRef<HTMLDivElement>(null);
@@ -207,7 +210,10 @@ export function AbmManagerView({ onNavigate }: { onNavigate?: (view: string) => 
   return (
     <div className="max-w-5xl mx-auto space-y-5 pb-16">
       <div className="bg-gradient-to-br from-[#530093] to-[#A21094] rounded-2xl p-6 text-white">
-        <div className="flex items-center gap-2 text-sm font-semibold"><Sparkles className="w-4 h-4" />AI ABM Manager</div>
+        <div className="flex items-center gap-2 text-sm font-semibold"><Sparkles className="w-4 h-4" />AI ABM Manager
+          {ai && <span className="text-[10px] font-normal opacity-80 border border-current/30 rounded px-1.5 py-0.5" title="Change it in Settings → Integrations → All tools → AI model choice">
+            {ai.using ? `AI: ${ai.using}${ai.model ? ` · ${ai.model}` : ''}` : 'No AI connected: add a key in Settings → Integrations'}</span>}
+        </div>
         <p className="text-sm text-white/85 mt-1">Describe the campaign in your own words. I make the plan and run everything by myself: research, companies, people, solution matching and writing the emails. Your only job is to review the emails and press Approve; then I run the rule check, send them from your Outlook and track opens, clicks and replies here.</p>
       </div>
 

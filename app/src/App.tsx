@@ -69,9 +69,13 @@ export default function App() {
   // Bumped after sign-in so the open page loads its data again (calls made before sign-in got "Please log in").
   const [sessionKey, setSessionKey] = useState(0);
   const [setupOpen, setSetupOpen] = useState(false); // first run: create the admin account
+  // Settings are for admins only (server checks too). null = not known yet.
+  const [sessionRole, setSessionRole] = useState<string | null>(null);
+  const [authOn, setAuthOn] = useState(true);
   // Server-side login session: on Vercel every API call needs it, so the app asks to log in first.
   useEffect(() => {
     fetch('/api/auth/session', { credentials: 'same-origin' }).then(r => r.json()).then(d => {
+      setAuthOn(d?.required !== false); setSessionRole(d?.user?.role || null);
       if (d?.user) {
         const known = users.find(u => u.email.toLowerCase() === String(d.user.email).toLowerCase());
         setCurrentUser(known || { id: `user_${d.user.email}`, name: d.user.name, email: d.user.email, role: 'Admin', status: 'Active', created_at: new Date().toISOString() });
@@ -156,6 +160,7 @@ export default function App() {
     setIsLoginModalOpen(false);
     void loadData();
     setSessionKey((k) => k + 1);
+    fetch('/api/auth/session', { credentials: 'same-origin' }).then(r => r.json()).then(d => setSessionRole(d?.user?.role || null)).catch(() => {});
     showToast('Login Successful', `Signed in as ${user.name}.`);
     logActivity('Password Login', `Signed in as ${user.email}.`);
   };
@@ -465,13 +470,20 @@ export default function App() {
                 />
               )}
 
-              {currentView === 'settings' && (
+              {(currentView === 'settings' || currentView === 'settings-integrations') && authOn && sessionRole !== 'admin' && (
+                <div className="max-w-xl mx-auto mt-16 bg-white border border-[#ECE4F3] rounded-xl p-6 text-center">
+                  <h2 className="text-base font-semibold text-[#1C1726]">Settings are for admins only</h2>
+                  <p className="text-sm text-[#5E5870] mt-1">Ask an admin to change integrations, API keys or other settings.</p>
+                </div>
+              )}
+
+              {currentView === 'settings' && (!authOn || sessionRole === 'admin') && (
                 <SettingsView
                   onShowSuccess={showToast}
                 />
               )}
 
-              {currentView === 'settings-integrations' && (
+              {currentView === 'settings-integrations' && (!authOn || sessionRole === 'admin') && (
                 <SettingsView
                   onShowSuccess={showToast}
                   initialTab="integrations"

@@ -221,7 +221,7 @@ export async function findCompaniesWithAi(q: CompanyQuery) {
     try { return await findCompaniesWithGemini(q); }
     catch (e: any) { throw Object.assign(new Error([...errs, String(e?.message || e)].join(' | Then: ')), { code: e?.code || 502 }); }
   }
-  throw Object.assign(new Error('No AI is connected for company search. Add OPENAI_API_KEY (or GEMINI_API_KEY) to app/.env and restart.'), { code: 503 });
+  throw Object.assign(new Error('No AI is connected for company search. Add an OpenAI or Gemini key in Settings → Integrations → All tools.'), { code: 503 });
 }
 
 type FindQuery = { products: string[]; industries: string[]; geographies: string[]; exclude: string[]; about?: string; minEmployees?: number };

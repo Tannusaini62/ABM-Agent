@@ -186,7 +186,7 @@ Give 2-5 segments and classify each. The top-level filters must describe the TAR
       employees: o.estimated_num_employees ?? o.employee_count ?? null, linkedin_url: o.linkedin_url || null,
       description: o.short_description || o.description || null, source: 'Apollo organization search'
     })).filter((o: any) => o.name);
-    if (!orgs.length) throw new Error(res.notice || res.error_message || 'No AI is connected for company search (add OPENAI_API_KEY to app/.env and restart), so Apollo was searched instead, and Apollo found no companies for this ICP. Add the key, widen the ICP industries or region, or name the companies in the prompt, then retry.');
+    if (!orgs.length) throw new Error(res.notice || res.error_message || 'No AI is connected for company search (add an OpenAI key in Settings → Integrations → All tools), so Apollo was searched instead, and Apollo found no companies for this ICP. Add the key, widen the ICP industries or region, or name the companies in the prompt, then retry.');
     return { companies: orgs, apollo_total: res.pagination?.total_entries ?? res.total_organizations ?? orgs.length, selected: [] as string[] };
   };
 
