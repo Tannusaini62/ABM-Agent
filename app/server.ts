@@ -1,7 +1,7 @@
 import axios from 'axios';
 import crypto from 'crypto';
 import express, { Request, Response } from 'express';
-import { noteLogin, getAppUser, checkPassword, checkRecoveryCode, setPassword, roleOf, listAppUsers, saveAppUser, deleteAppUser, ROLES, knownLoginEmail, resetToken, readResetToken, requireSession, issueSession, clearSession, readSession, emailAllowed, authRequired, isHostedProduction, passwordLoginConfigured, loginConfigured, refreshUsersFlag, needsFirstAdmin, createFirstAdmin, requireCronSecret, appSecret } from './src/server/auth.js';
+import { noteLogin, getAppUser, checkPassword, checkRecoveryCode, setPassword, roleOf, listAppUsers, saveAppUser, deleteAppUser, ROLES, knownLoginEmail, resetToken, readResetToken, requireSession, issueSession, clearSession, readSession, emailAllowed, authRequired, isHostedProduction, passwordLoginConfigured, loginConfigured, refreshUsersFlag, needsFirstAdmin, createFirstAdmin, requireCronSecret, appSecret, ensureBuiltinAdmin } from './src/server/auth.js';
 import { GoogleGenAI } from '@google/genai';
 import { registerKnowledgeBaseRoutes, searchKnowledge, allowedLinks, sanitizeLinks, type KbHit } from './src/server/knowledgeBase.js';
 import { registerCampaignExecutionRoutes, createApproval, consumeApproval } from './src/server/campaignExecution.js';
@@ -7156,6 +7156,7 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
   } catch (err: any) { res.status(500).json({ error: true, message: err.message }); }
 });
 app.post('/api/auth/password-login', async (req: Request, res: Response) => {
+  await builtinAdmin();
   const email = String(req.body?.email || '').trim().toLowerCase();
   const r = await checkPassword(email, String(req.body?.password || ''), String(req.headers['x-forwarded-for'] || req.ip || '').split(',')[0]);
   const ip = String(req.headers['x-forwarded-for'] || req.ip || '').split(',')[0];
@@ -7210,7 +7211,21 @@ app.post('/api/auth/reset-password', async (req: Request, res: Response) => {
     res.json({ success: true, email });
   } catch (e: any) { res.status(400).json({ error: true, message: e.message }); }
 });
+// Built-in admin: made sure on start and on every new/changed database (retried until it works).
+let builtinAdminAt = 0;
+const builtinAdmin = async () => { if (Date.now() - builtinAdminAt < 60_000) return; try { await ensureBuiltinAdmin(); builtinAdminAt = Date.now(); } catch (e: any) { console.warn('[Auth] built-in admin not saved yet:', e?.message); } };
+setTimeout(builtinAdmin, 3000);
+// Settings changes (keys, Apollo/Mailchimp accounts, Outlook, Drive) are for admins only.
+app.use(async (req: Request, res: Response, next: any) => {
+  if (req.method === 'GET' || !/^\/api\/(integrations|settings)\//.test(req.path)) return next();
+  if (!authRequired()) return next();
+  const u = readSession(req);
+  if (!u) return res.status(401).json({ error: true, message: 'Please log in.' });
+  if ((await roleOf(u.email)) !== 'admin') return res.status(403).json({ error: true, message: 'Only an admin can change settings.' });
+  next();
+});
 app.get('/api/auth/session', async (req: Request, res: Response) => {
+  await builtinAdmin();
   const u = readSession(req);
   await refreshUsersFlag();
   res.json({ required: authRequired(), login_configured: loginConfigured(), needs_setup: await needsFirstAdmin().catch(() => false), user: u ? { ...u, role: await roleOf(u.email) } : null });
