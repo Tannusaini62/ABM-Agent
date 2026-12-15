@@ -540,7 +540,10 @@ export function registerOutlookRoutes(app: Express, store: Store, opts: { before
       const sent = rows.filter(r => r.status === 'sent').length; const delivered = rows.filter(r => r.delivered).length;
       const pct = (a: number, b: number) => b ? Math.round((a / b) * 1000) / 10 : 0;
       const opened = rows.filter(r => r.opened).length, clicked = rows.filter(r => r.clicked).length, bounced = rows.filter(r => r.bounced).length;
-      return { sent, delivered, delivery_rate: pct(delivered, sent), opened, open_rate: pct(opened, delivered), clicked, click_rate: pct(clicked, delivered),
+      // Open and click rates only over people whose email could be tracked (see canTrack): an email sent while the
+      // app address was private can never show an open, so counting it would pull the rate down.
+      const measurable = rows.filter(r => r.delivered && (r.channel === 'mailchimp' || r.tracked !== false)).length;
+      return { sent, delivered, delivery_rate: pct(delivered, sent), opened, open_rate: pct(opened, measurable), clicked, click_rate: pct(clicked, measurable), tracked_delivered: measurable,
         replies: rows.filter(r => r.replied).length, reply_rate: pct(rows.filter(r => r.replied).length, delivered), bounced, bounce_rate: pct(bounced, sent),
         failed: rows.filter(r => r.status === 'failed').length, pending: rows.filter(r => r.status === 'pending' || r.status === 'sending').length, unsubscribed: rows.filter(r => r.unsubscribed).length,
         emails_sent, untracked: rows.filter(r => r.status === 'sent' && r.tracked === false && r.channel !== 'mailchimp').length };

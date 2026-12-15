@@ -11,6 +11,7 @@
 // campaign's email brief, so they go out by themselves (turn "Send follow-ups by themselves" off to approve each).
 import type { Express, Request, Response } from 'express';
 import { titleBrief, type DataPoint, type LiveClient } from './emailFacts.js';
+import { countedEvents, openedDraftIds } from './emailTracking.js';
 
 type Store = { getCollection<T = any>(name: string): Promise<T[]>; setCollection(name: string, rows: any[]): Promise<void> };
 const SETTINGS = 'mail_chain_settings';
@@ -66,7 +67,8 @@ export function nextChainAction(drafts: any[], events: any[], opts: { max: numbe
   if (!isSent(last)) return last.send_status === 'failed' ? { action: 'stop', reason: `Email ${stepOf(last)} failed to send: ${last.send_error || 'unknown reason'}` } : { action: 'send', step: stepOf(last), id: last.id };
   const step = stepOf(last) + 1;
   if (step > opts.max) return { action: 'stop', reason: `All ${opts.max} email${opts.max === 1 ? '' : 's'} sent` };
-  const branch: Branch = ev.some(e => e.type === 'open' && e.draft_id === last.id) || ev.some(e => e.type === 'click' && e.draft_id === last.id) ? 'opened' : 'not_opened';
+  // Opened = same rule as every stats page (no bots, not our own team's test hits; a real click counts as opened).
+  const branch: Branch = openedDraftIds(ev).has(String(last.id)) ? 'opened' : 'not_opened';
   const due = Date.parse(last.sent_at) + opts.gap_days * DAY;
   const due_at = new Date(Number.isFinite(due) ? due : now).toISOString();
   return { action: now >= due ? 'write' : 'wait', step, branch, due_at, after_id: last.id };
@@ -153,14 +155,14 @@ export function registerMailChainRoutes(app: Express, store: Store, deps: ChainD
       const camp = camps.find(c => c.id === plan.campaign_id);
       campaigns.push({ campaign_id: plan.campaign_id, plan_id: plan.id, name: camp?.name || plan.campaign_name || 'Campaign', emails: max, paused, people: byPerson.size });
       for (const [pid, list] of byPerson) {
-        const ids = new Set(list.map(d => d.id)); const ev = events.filter(e => ids.has(e.draft_id) && !e.bot);
+        const ids = new Set(list.map(d => d.id)); const ev = events.filter(e => ids.has(e.draft_id) && !e.bot); const real = countedEvents(ev);
         const first = list.find(d => stepOf(d) === 1) || list[0];
         const next = paused ? { action: 'stop', reason: 'Campaign paused' } as NextAction
           : nextChainAction(list, events, { max, gap_days: s.gap_days, unsubscribed: unsubSet.has(String(first?.to_email || '').toLowerCase()) });
         people.push({
           person_id: pid, campaign_id: plan.campaign_id, plan_id: plan.id, name: first?.to_name, company: first?.company, title: first?.title, email: first?.to_email, product: first?.solution, emails: max,
           steps: list.sort((a, b) => stepOf(a) - stepOf(b)).map(d => ({ step: stepOf(d), id: d.id, subject: d.subject, branch: d.chain_branch || null, status: d.status, send_status: d.send_status || null,
-            sent_at: d.sent_at || null, opened: ev.some(e => e.draft_id === d.id && e.type === 'open'), clicked: ev.some(e => e.draft_id === d.id && e.type === 'click'),
+            sent_at: d.sent_at || null, opened: real.some(e => e.draft_id === d.id && (e.type === 'open' || e.type === 'click')), clicked: real.some(e => e.draft_id === d.id && e.type === 'click'),
             replied: !!d.replied || ev.some(e => e.draft_id === d.id && e.type === 'reply'), has_case_study: (d.links || []).some((l: any) => l.type === 'case_study') || !!d.case_study_used, has_deck: (d.links || []).some((l: any) => l.type === 'deck') })),
           next,
         });
