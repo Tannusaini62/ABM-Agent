@@ -16,6 +16,9 @@ export interface CampaignPlan {
   campaign_name: string | null; objective: string | null;
   geographies: string[]; industries: string[]; business_models: string[]; company_size: string | null;
   company_count: number | null; contacts_per_company: number | null; preferred_products: string[];
+  /** Other things the target companies must match, in the prompt's words ("listed on NSE", "raised Series B+",
+   *  "runs Google and Meta ads", "has a shopping app"). The company search follows them. */
+  company_criteria?: string[];
   duration_days: number | null; follow_ups: number | null; sending_mailbox: string | null; channel: string | null;
   apollo_credit_budget: number | null; execution_mode: typeof EXECUTION_MODES[number];
   defaulted: string[];          // fields filled from defaults, not from the prompt
@@ -56,8 +59,11 @@ export function namedPeople(raw: any, prompt = ''): NamedPerson[] {
   return out.slice(0, 200);
 }
 
-/** Every campaign targets at least this many companies, each with at least MIN_EMPLOYEES employees. */
+/** Every campaign targets at least MIN_COMPANIES and at most MAX_COMPANIES companies, each with at least MIN_EMPLOYEES employees. */
 export const MIN_COMPANIES = 50;
+export const MAX_COMPANIES = 2000;
+/** Number of companies kept between 50 and 2000 ("10" → 50, "5000" → 2000, nothing → 50). */
+export const clampCompanies = (n: any) => { const v = Math.round(Number(n)); return Math.min(MAX_COMPANIES, Math.max(MIN_COMPANIES, Number.isFinite(v) && v > 0 ? v : MIN_COMPANIES)); };
 export const MIN_EMPLOYEES = 100;
 /** Lowest employee count the plan asks for ("500-5000 employees" → 500), never below MIN_EMPLOYEES. */
 export function minEmployeesFrom(size: string | null | undefined): number {
@@ -67,7 +73,7 @@ export function minEmployeesFrom(size: string | null | undefined): number {
 }
 /** Defaults for details the prompt leaves out (env overrides). */
 export const planDefaults = () => ({
-  company_count: Math.max(MIN_COMPANIES, Number(process.env.ABM_DEFAULT_COMPANY_COUNT || MIN_COMPANIES)),
+  company_count: clampCompanies(process.env.ABM_DEFAULT_COMPANY_COUNT || MIN_COMPANIES),
   company_size: `${MIN_EMPLOYEES}+ employees`,
   contacts_per_company: Number(process.env.ABM_DEFAULT_CONTACTS_PER_COMPANY || 3),
   duration_days: Number(process.env.ABM_DEFAULT_DURATION_DAYS || 14),
@@ -107,13 +113,17 @@ export function normalizePlan(raw: any, prompt: string, products: string[]): Omi
   if (companiesNamed.length) notes.push(`Runs only on the ${companiesNamed.length} compan${companiesNamed.length === 1 ? 'y' : 'ies'} you named: no company search. People ${titlesGiven.length ? 'with the job titles you gave' : 'with the approved ICP job titles'} are found inside them.`);
   if (namedList.length) notes.push(`Runs only on the ${namedList.length} people you named: no company or people search. Their LinkedIn is looked up, then emails are written for them.`);
   else if (defaulted.includes('geographies') && !companiesNamed.length) notes.push(`No country in the prompt, so ${geographies.join(', ')} is used. Change it in the plan if needed.`);
+  const asked = int(raw?.company_count);
+  if (!namedList.length && !companiesNamed.length && asked && asked < MIN_COMPANIES) notes.push(`You asked for ${asked} companies; every campaign targets at least ${MIN_COMPANIES}, so ${MIN_COMPANIES} are searched.`);
+  if (!namedList.length && !companiesNamed.length && asked && asked > MAX_COMPANIES) notes.push(`You asked for ${asked} companies; the most one campaign can target is ${MAX_COMPANIES}, so ${MAX_COMPANIES} are searched.`);
   return {
     prompt,
     campaign_name: str(raw?.campaign_name),
     objective: str(raw?.objective),
     geographies, industries: strs(raw?.industries), business_models: strs(raw?.business_models),
     company_size: pick('company_size', str(raw?.company_size) && minEmployeesFrom(str(raw?.company_size)) > MIN_EMPLOYEES ? str(raw?.company_size) : (str(raw?.company_size) ? `${MIN_EMPLOYEES}+ employees` : null)),
-    company_count: Math.max(MIN_COMPANIES, pick('company_count', int(raw?.company_count))),
+    company_count: clampCompanies(pick('company_count', int(raw?.company_count))),
+    company_criteria: uniq(strs(raw?.company_criteria)),
     contacts_per_company: pick('contacts_per_company', int(raw?.contacts_per_company)),
     preferred_products: preferred,
     duration_days: pick('duration_days', int(raw?.duration_days)),
@@ -198,6 +208,12 @@ names no product, leave preferred_products empty.
 Any company the request wants to reach goes in named_companies, however it is written, for example:
 "target Zepto", "for Axis Bank", "people at HDFC Bank company", "Nykaa ke CMO ko email bhejo", "Swiggy aur Zomato ke marketing heads",
 "campaign on Paytm". A company name is never an industry: "Axis Bank" goes in named_companies, "banking" in industries.
+Any kind of research request must fill every field it states, even when said indirectly, for example:
+"top 500 D2C brands" -> company_count 500, industries ["D2C brands"]; "1000+ log wali companies" -> company_size "1000+ employees";
+"banks and NBFCs in Mumbai and Pune" -> industries ["Banking", "NBFC"], geographies ["Mumbai, India", "Pune, India"];
+"Middle East" -> geographies ["Middle East"]; "apps with lots of installs" -> business_models ["App-first"].
+Anything else the companies must match (listed on a stock exchange, funding stage, unicorns, runs Google or Meta ads,
+has a shopping app, uses Shopify, recently hit by fraud, hiring for marketing) goes in company_criteria, in short phrases.
 
 Request:
 """${prompt.slice(0, 4000)}"""
@@ -213,7 +229,8 @@ Return JSON only:
   "industries": string[],
   "business_models": string[],           // e.g. B2B, B2C, D2C, Marketplace, App-first, Payment gateway
   "company_size": string|null,           // e.g. "500-5000 employees"
-  "company_count": number|null,          // number of target companies
+  "company_count": number|null,          // number of target companies, exactly as asked (the app keeps it between 50 and 2000)
+  "company_criteria": string[],          // other things the target companies must match, short phrases. [] if none.
   "contacts_per_company": number|null,
   "preferred_products": string[],
   "duration_days": number|null,
@@ -237,6 +254,7 @@ export function goalFromPlan(p: CampaignPlan): string {
     p.business_models.length ? `Business models: ${p.business_models.join(', ')}.` : '',
     p.company_size ? `Company size: ${p.company_size}.` : '',
     p.company_count ? `Target about ${p.company_count} companies, ${p.contacts_per_company} contacts each.` : '',
+    p.company_criteria?.length ? `Companies must also match: ${p.company_criteria.join('; ')}.` : '',
     p.preferred_products.length ? `Products to consider: ${p.preferred_products.join(', ')}.` : '',
   ];
   return parts.filter(Boolean).join(' ').slice(0, 2000);
@@ -255,7 +273,8 @@ export async function applyPlanEdits(p: CampaignPlan, b: any, products: string[]
   }
   if ('company_size' in b) set('company_size', str(b.company_size) && minEmployeesFrom(str(b.company_size)) > MIN_EMPLOYEES ? str(b.company_size) : `${MIN_EMPLOYEES}+ employees`);
   for (const k of ['contacts_per_company', 'duration_days', 'apollo_credit_budget'] as const) if (k in b) set(k, int(b[k]));
-  if ('company_count' in b) set('company_count', Math.max(MIN_COMPANIES, int(b.company_count) || MIN_COMPANIES));   // at least 50 companies
+  if ('company_count' in b) set('company_count', clampCompanies(int(b.company_count)));   // 50 to 2000 companies
+  if ('company_criteria' in b) set('company_criteria', uniq(strs(b.company_criteria)));
   if (touched.includes('named_people') || p.named_people?.length || p.named_companies?.length) fitPlanToNamed(p);   // named people: numbers come from them
   if ('follow_ups' in b) set('follow_ups', Number(b.follow_ups) === 0 ? 0 : int(b.follow_ups));
   if ('sending_mailbox' in b) set('sending_mailbox', str(b.sending_mailbox));
@@ -270,7 +289,7 @@ export async function applyPlanEdits(p: CampaignPlan, b: any, products: string[]
 }
 
 // ---- Change a campaign with a prompt ("change the CTA to Book a demo", "make the emails more formal", "add Saudi Arabia") ----
-export const PLAN_FIELDS = ['campaign_name', 'objective', 'geographies', 'industries', 'business_models', 'company_size', 'company_count', 'contacts_per_company', 'preferred_products', 'duration_days', 'follow_ups', 'sending_mailbox', 'channel', 'execution_mode', 'named_people', 'named_companies', 'job_titles'] as const;
+export const PLAN_FIELDS = ['campaign_name', 'objective', 'geographies', 'industries', 'business_models', 'company_size', 'company_count', 'company_criteria', 'contacts_per_company', 'preferred_products', 'duration_days', 'follow_ups', 'sending_mailbox', 'channel', 'execution_mode', 'named_people', 'named_companies', 'job_titles'] as const;
 export interface EmailSettings { cta_text: string | null; cta_url: string | null; style_note: string | null }
 export function changePrompt(instruction: string, p: CampaignPlan, email: EmailSettings, products: string[]) {
   const cur: any = {}; for (const k of PLAN_FIELDS) cur[k] = (p as any)[k];
@@ -288,6 +307,7 @@ Rules
 - "plan.named_people": the people the campaign runs on, as [{"full_name","email","job_title","company","linkedin_url"}]. Adding people keeps the current ones.
 - "plan.named_companies": the companies the campaign runs on (names). Adding companies keeps the current ones.
 - "plan.job_titles": the job titles to target at those companies.
+- "plan.company_count": number of companies to find (50 to 2000). "plan.company_criteria": other things the companies must match (short phrases).
 - "email.cta_text" / "email.cta_url": only when they ask to change the button (CTA). A link must be a full https:// address. "contact us page" means https://www.mfilterit.com/contact-us.
 - "email.style_note": when they ask to change how emails are written (tone, length, angle, what to mention or avoid, subject style), give the FULL new writing instructions in plain words (keep the current ones that still apply). Use "" to clear them.
 - "rewrite_emails": true when the change affects what the emails say (tone, writing, product, angle). False for a button-only or plan-only change.

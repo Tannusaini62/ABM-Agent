@@ -12,7 +12,7 @@
 // Nothing here invents people, titles, emails or links. Apollo credits are only spent with an
 // approver name + confirm, and never beyond the plan's credit budget.
 import type { Express, Request, Response } from 'express';
-import { MIN_COMPANIES, minEmployeesFrom } from './abmManager.js';
+import { MIN_COMPANIES, clampCompanies, minEmployeesFrom } from './abmManager.js';
 
 type Store = { getCollection<T = any>(name: string): Promise<T[]>; setCollection(name: string, rows: any[]): Promise<void> };
 
@@ -128,7 +128,7 @@ export interface FlowDeps {
   log?: (action: string, details: string) => Promise<void>;
   /** Claude + web search company finder (real companies with a source page). */
   /** Claude company search (no Apollo credits). Keeps searching until `target` companies with `minEmployees`+ employees qualify. */
-  aiCompanies?: { configured: () => boolean; provider?: () => string | null; find: (q: { products: string[]; industries: string[]; geographies: string[]; target: number; minEmployees: number; exclude: string[] }) => Promise<{ companies: any[]; dropped: any[]; searches: number; model: string; provider?: string; short?: boolean }> };
+  aiCompanies?: { configured: () => boolean; provider?: () => string | null; find: (q: { products: string[]; industries: string[]; geographies: string[]; target: number; minEmployees: number; exclude: string[]; businessModels?: string[]; criteria?: string[]; brief?: string; timeBudgetMs?: number }) => Promise<{ companies: any[]; dropped: any[]; searches: number; model: string; provider?: string; short?: boolean }> };
   /** LinkedIn lookup on the web (Claude web search) for people named in the prompt, when Apollo has nothing. */
   webLinkedIn?: { configured: () => boolean; find: (q: { full_name: string; email: string | null; company: string | null; job_title: string | null }) => Promise<{ linkedin_url: string | null; headline: string | null; job_title: string | null; company: string | null; company_about: string | null; source_url: string | null }> };
   /** Called after each step finishes (used to run the rule check). */
@@ -192,7 +192,7 @@ export function registerCampaignFlowRoutes(app: Express, store: Store, deps: Flo
         },
         drafts: { written: drafts.length, approved: drafts.filter(d => d.status === 'approved').length, sent: drafts.filter(d => d.send_status === 'sent').length,
           failed: drafts.filter(d => d.send_status === 'failed').length, no_email: drafts.filter(d => !d.to_email).length },
-        company_target: (plan.named_companies || []).length ? plan.named_companies.length : Math.max(MIN_COMPANIES, Number(plan.company_count) || MIN_COMPANIES), min_employees: minEmployeesFrom(plan.company_size),
+        company_target: (plan.named_companies || []).length ? plan.named_companies.length : clampCompanies(plan.company_count), company_criteria: plan.company_criteria || [], min_employees: minEmployeesFrom(plan.company_size),
         credits: { budget: plan.apollo_credit_budget ?? null, used: Number(plan.apollo_credits_used || 0), left: creditsLeft(plan) },
         apollo: deps.apolloConfigured(), claude: !!deps.aiCompanies?.configured(), company_ai: deps.aiCompanies?.provider?.() || null,
         rows: active.map(p => { const d: any = dmap.get(p.id); return {
@@ -211,14 +211,16 @@ export function registerCampaignFlowRoutes(app: Express, store: Store, deps: Flo
     try {
       const plan = await loadPlan(req.params.id); const cid = plan.campaign_id;
       if (!deps.aiCompanies?.configured()) throw err(503, 'No AI is connected for company search. Add an OpenAI or Gemini key in Settings → Integrations → All tools.');
-      const target = Math.max(MIN_COMPANIES, Math.min(200, Number(req.body?.count) || Number(plan.company_count) || MIN_COMPANIES));
+      const target = clampCompanies(Number(req.body?.count) || Number(plan.company_count) || MIN_COMPANIES);   // 50 to 2000
       const minEmployees = minEmployeesFrom(plan.company_size);
       const accounts = await store.getCollection<any>('target_accounts');
       const mine = accounts.filter(a => a.campaign_id === cid && a.from_company_list && a.selection_status !== 'NOT SELECTED');
       const exclude = accounts.filter(a => a.campaign_id === cid && a.official_domain).map(a => String(a.official_domain));
       const need = Math.max(0, target - mine.length);
       if (!need) return res.json({ added: 0, total: mine.length, target, min_employees: minEmployees, dropped: [], searches: 0, note: `This campaign already has ${mine.length} companies (target ${target}).` });
-      const r = await deps.aiCompanies.find({ products: plan.preferred_products || [], industries: plan.industries || [], geographies: plan.geographies || [], target: need, minEmployees, exclude });
+      // The search follows the whole plan: industries, region, business models, other company filters and the prompt itself.
+      const r = await deps.aiCompanies.find({ products: plan.preferred_products || [], industries: plan.industries || [], geographies: plan.geographies || [], target: need, minEmployees, exclude,
+        businessModels: plan.business_models || [], criteria: plan.company_criteria || [], brief: String(plan.prompt || plan.objective || '').slice(0, 800) });
       const existing = new Set(accounts.map(a => a.id)); let added = 0;
       for (const c of r.companies) {
         const id = 'acc_web_' + c.domain.replace(/[^a-z0-9]+/g, '_');
@@ -231,9 +233,10 @@ export function registerCampaignFlowRoutes(app: Express, store: Store, deps: Flo
       }
       const total = mine.length + added;
       deps.afterStep?.(cid, 'companies'); deps.log?.(`Campaign flow: companies found by ${r.provider || 'AI'}`, `${cid}: ${added} companies with ${minEmployees}+ employees (${r.searches} web searches, ${r.model})`).catch(() => {});
-      res.json({ added, total, target, min_employees: minEmployees, dropped: r.dropped, searches: r.searches,
+      // more: the app calls again by itself (each call is about 1 minute) until the target is reached or nothing new is found.
+      res.json({ added, total, target, min_employees: minEmployees, dropped: r.dropped, searches: r.searches, more: total < target && added > 0,
         note: total >= target ? null : added
-          ? `Found ${total} of ${target} companies with ${minEmployees}+ employees and a page showing it. Press "Find with Claude" again to search more, or widen the industries or region.`
+          ? `Found ${total} of ${target} companies with ${minEmployees}+ employees and a page showing it. Searching more…`
           : `${r.provider || 'AI'} found no new companies with ${minEmployees}+ employees and a page showing it for these industries and this region. Widen the industries or region in the plan.` });
     } catch (e) { fail(res, e); }
   });
@@ -291,7 +294,7 @@ export function registerCampaignFlowRoutes(app: Express, store: Store, deps: Flo
       const { titles: kb, available_products } = await titlesFor(plan);
       const { titles } = campaignTitles(icp, kb);
       if (!titles.length) throw err(409, `The approved ICP has no job titles${(plan.preferred_products || []).length ? `, and Knowledge Base → Product-wise ICPs has no approved titles for ${plan.preferred_products.join(', ')}${available_products.length ? ` (it has titles for: ${available_products.join(', ')})` : ''}` : ''}. Add job titles to the ICP in ICP Builder, or approve titles for this product.`);
-      const companies = Math.max(1, Math.min(100, Number(plan.company_count) || 25)), perCompany = Math.max(1, Math.min(10, Number(plan.contacts_per_company) || 3));
+      const companies = Math.max(1, Math.min(2000, Number(plan.company_count) || 25)), perCompany = Math.max(1, Math.min(10, Number(plan.contacts_per_company) || 3));
       const existing = new Set((await campaignPeople(cid)).map(p => p.id));
       // With a company list (step 1), search only inside those companies; otherwise by region and industry.
       const kept = (await store.getCollection<any>('target_accounts')).filter(a => a.campaign_id === cid && a.from_company_list && a.selection_status === 'SELECTED');
@@ -307,9 +310,12 @@ export function registerCampaignFlowRoutes(app: Express, store: Store, deps: Flo
       const useList = listOrgs.length + listDomains.length > 0;
       const companiesCap = useList ? Math.max(1, kept.length) : companies;
       const rows: any[] = []; let total = 0, pages = 0;
-      const filters: any[] = useList ? [...(listOrgs.length ? [{ organization_ids: listOrgs.slice(0, 1000) }] : []), ...(listDomains.length ? [{ q_organization_domains_list: listDomains.slice(0, 1000) }] : [])]
+      // Big lists (up to 2000 companies) are searched 500 companies at a time, with enough pages for their contacts.
+      const chunk = <T,>(a: T[], n = 500) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
+      const filters: any[] = useList ? [...chunk(listOrgs).map(ids => ({ organization_ids: ids })), ...chunk(listDomains).map(d => ({ q_organization_domains_list: d }))]
         : [{ ...((icp.geographies || []).length ? { person_locations: icp.geographies } : {}), ...((icp.industries || []).length ? { q_organization_keyword_tags: icp.industries } : {}) }];
-      for (const f of filters) for (let page = 1; page <= 5; page++) {
+      const size = (f: any) => (f.organization_ids || f.q_organization_domains_list || []).length || companiesCap;
+      for (const f of filters) for (let page = 1; page <= Math.min(20, Math.max(5, Math.ceil(size(f) * perCompany * 1.5 / 100))); page++) {
         const r = await deps.apolloSearch({ page, per_page: 100, person_titles: titles, include_similar_titles: false, ...f }); pages++; total += r.total; rows.push(...r.people);
         if ((!namedCos && pickPeople(rows, titles, { companies: companiesCap, perCompany, skipIds: existing }).companies >= companiesCap) || r.people.length < 100) break;
       }
