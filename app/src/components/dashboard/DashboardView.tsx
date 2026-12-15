@@ -100,6 +100,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             people: metrics?.contacts || 0,
             openRate: metrics?.open_rate || 0,
             opened: metrics?.opened_emails || 0,
+            trackedPeople: metrics?.tracked_people,
             emailsSent: metrics?.emails_sent || 0,
             peopleEmailed: metrics?.people_emailed ?? metrics?.emails_sent ?? 0,
             industries: metrics?.industries || 0,

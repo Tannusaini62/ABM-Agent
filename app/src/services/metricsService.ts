@@ -9,6 +9,7 @@ export interface GlobalMetrics {
   industries?: number;
   opened_emails?: number;
   people_emailed?: number;
+  tracked_people?: number;
   open_rate?: number;
   accounts_discovered: number;
   accounts_researched: number;

@@ -4,13 +4,14 @@
 // Read-only. Nothing here changes or deletes data.
 import type { Express } from 'express';
 import { uniquePeople } from './dedupe.js';
+import { openedDraftIds } from './emailTracking.js';
 
 type Store = { getCollection<T = any>(name: string): Promise<T[]> };
 
 const CHOSEN = ['SELECTED', 'TARGET', 'REVIEW'];
 
 /** Counts for one campaign from already-loaded collections (pure, tested). */
-export function campaignCounts(cid: string, d: { accounts: any[]; people: any[]; drafts: any[] }) {
+export function campaignCounts(cid: string, d: { accounts: any[]; people: any[]; drafts: any[]; events?: any[] }, opened: Set<string> = openedDraftIds(d.events || [])) {
   const acc = d.accounts.filter(a => a.campaign_id === cid);
   // Each person once (same email, LinkedIn profile, or name at the same company); an approved copy wins.
   const ppl = uniquePeople(d.people.filter(p => p.campaign_id === cid && p.status !== 'REJECTED').sort((a, b) => Number(b.status === 'SELECTED') - Number(a.status === 'SELECTED')));
@@ -25,7 +26,8 @@ export function campaignCounts(cid: string, d: { accounts: any[]; people: any[];
     emails_written: dr.length,
     emails_approved: dr.filter(x => x.status === 'approved').length,
     emails_sent: new Set(dr.filter(x => x.send_status === 'sent').map(sentTo)).size,
-    opens: dr.filter(x => x.opened || x.opened_at).length,
+    // Opens live in the tracking events (open image or a real click), not on the email itself. Each person once.
+    opens: new Set(dr.filter(x => x.send_status === 'sent' && (opened.has(String(x.id)) || x.opened || x.opened_at || (x.mc_report?.unique_opens || 0) > 0)).map(sentTo)).size,
     replies: dr.filter(x => x.replied).length,
   };
 }
@@ -43,11 +45,12 @@ export function campaignStage(c: ReturnType<typeof campaignCounts>, icpStatus: s
 
 export function registerCampaignHubRoutes(app: Express, store: Store, deps: { workflowSummary?: (id: string) => Promise<any>; checkSummaries?: () => Promise<Map<string, any>> } = {}) {
   const load = async () => {
-    const [campaigns, accounts, people, drafts, plans, icps] = await Promise.all([
+    const [campaigns, accounts, people, drafts, plans, icps, events] = await Promise.all([
       store.getCollection<any>('campaigns'), store.getCollection<any>('target_accounts'), store.getCollection<any>('people'),
       store.getCollection<any>('li_email_drafts'), store.getCollection<any>('abm_campaign_plans'), store.getCollection<any>('icp_profiles'),
+      store.getCollection<any>('li_email_events').catch(() => [] as any[]),
     ]);
-    return { campaigns, accounts, people, drafts, plans, icps };
+    return { campaigns, accounts, people, drafts, plans, icps, events, opened: openedDraftIds(events) };
   };
   const planOf = (plans: any[], cid: string) => plans.find(p => p.campaign_id === cid && p.status !== 'cancelled') || null;
 
@@ -55,7 +58,7 @@ export function registerCampaignHubRoutes(app: Express, store: Store, deps: { wo
     try {
       const d = await load(); const checks = deps.checkSummaries ? await deps.checkSummaries().catch(() => new Map()) : new Map();
       const rows = d.campaigns.map(c => {
-        const counts = campaignCounts(c.id, d); const icp = d.icps.find(i => i.id === 'icp_' + c.id) || null; const plan = planOf(d.plans, c.id);
+        const counts = campaignCounts(c.id, d, d.opened); const icp = d.icps.find(i => i.id === 'icp_' + c.id) || null; const plan = planOf(d.plans, c.id);
         return { id: c.id, name: c.name, status: c.status || null, created_at: c.created_at || null, updated_at: c.updated_at || null,
           description: c.description || plan?.objective || null,
           geography: c.target_geography || plan?.geographies || null, industries: c.target_industries || plan?.industries || [],
@@ -71,7 +74,7 @@ export function registerCampaignHubRoutes(app: Express, store: Store, deps: { wo
       const d = await load(); const cid = req.params.id;
       const c = d.campaigns.find(x => x.id === cid); if (!c) return res.status(404).json({ error: true, message: 'Campaign not found.' });
       const plan = planOf(d.plans, cid); const icp = d.icps.find(i => i.id === 'icp_' + cid) || null;
-      const counts = campaignCounts(cid, d);
+      const counts = campaignCounts(cid, d, d.opened);
       const workflow = plan?.workflow_id && deps.workflowSummary ? await deps.workflowSummary(plan.workflow_id).catch(() => null) : null;
       res.json({
         campaign: c, plan, counts, ...campaignStage(counts, icp?.status || null), workflow,

@@ -60,11 +60,23 @@ export function countedEvents<T extends { type: string; draft_id?: string; url?:
   return ok.filter(e => !burst.has(e));
 }
 
+/** Ids of emails that a person opened: the open image loaded, or a real click (a click means it was read).
+ *  Bots and our own team's hits are left out. Every page (dashboard, analytics, campaigns, mail chain) uses this. */
+export function openedDraftIds(events: { type: string; draft_id?: string; url?: string; at: string; bot?: boolean; internal?: boolean }[]): Set<string> {
+  return new Set(countedEvents(events).filter(e => e.type === 'open' || e.type === 'click').map(e => String(e.draft_id)));
+}
+
+/** Opens and clicks can be measured for this sent email: Mailchimp reports them, or it went out with the open image
+ *  and tracked links. Emails sent while the app address was private (tracked: false) cannot show an open,
+ *  so they are left out of open and click rates instead of pulling them down. */
+export const canTrack = (d: { tracked?: boolean; mc_report?: any }) => !!d.mc_report || d.tracked !== false;
+
 /** Client IP (first x-forwarded-for entry). */
 export const clientIp = (req: { headers: any; socket?: any; ip?: string }) => String(req.headers['x-forwarded-for'] || req.ip || req.socket?.remoteAddress || '').split(',')[0].trim();
 
 // ---- Is the app's address reachable by a prospect? ----
 export const privateBase = (base: string) => /\.app\.github\.dev|\.githubpreview\.dev|\/\/(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1)/i.test(base);
+const TEMP_TUNNEL = /\.trycloudflare\.com|\.ngrok(-free)?\.(app|io|dev)|\.loca\.lt/i;
 const LOCAL = /\/\/(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1)/i;
 export const PING_TEXT = 'mf-engageai-tracking-ok';
 const probeCache = new Map<string, { ok: boolean; at: number }>();
@@ -78,9 +90,13 @@ export async function isPublicBase(base: string): Promise<boolean> {
   base = base.replace(/\/+$/, '');
   if (!base || LOCAL.test(base)) return false;
   const env = (process.env.APP_URL || process.env.PUBLIC_URL || '').replace(/\/+$/, '');
-  if (env && base === env && !privateBase(env)) return true;
-  if (!privateBase(base)) return true;
-  const hit = probeCache.get(base); if (hit && Date.now() - hit.at < 5 * 60_000) return hit.ok;
+  // A Cloudflare quick tunnel (…trycloudflare.com) gets a new address every time it restarts, so an old APP_URL
+  // can point at nothing: test it for real, else the open image of every email goes to a dead address.
+  const temporary = TEMP_TUNNEL.test(base);
+  if (!temporary && env && base === env && !privateBase(env)) return true;
+  if (!temporary && !privateBase(base)) return true;
+  // A good answer is kept 5 minutes, a failed one only 1 minute (a slow moment must not switch tracking off for long).
+  const hit = probeCache.get(base); if (hit && Date.now() - hit.at < (hit.ok ? 5 : 1) * 60_000) return hit.ok;
   let ok = false;
   try {
     const r = await fetch(`${base}/api/t/ping`, { redirect: 'manual', signal: AbortSignal.timeout(5000) });

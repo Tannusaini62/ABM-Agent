@@ -52,5 +52,24 @@ process.env.APP_URL = 'https://abm.mfilterit.com';
 assert(await T.isPublicBase('https://abm.mfilterit.com'), 'APP_URL on your own domain is trusted as public');
 T.__setPublicForTest(base, true);
 assert(await T.isPublicBase(base), 'a Codespace whose port was made Public is used for tracking');
+// ---- one rule for "opened" on every page
+const evts = [
+  { draft_id: 'e1', type: 'open', at: ago(60_000) },                                 // a person opened
+  { draft_id: 'e2', type: 'open', at: ago(60_000), bot: true },                       // scanner
+  { draft_id: 'e3', type: 'open', at: ago(60_000), internal: true },                  // our own team
+  { draft_id: 'e4', type: 'click', url: 'https://x', at: ago(60_000) },               // clicked with pictures off
+];
+const op = T.openedDraftIds(evts);
+assert(op.has('e1') && op.has('e4') && !op.has('e2') && !op.has('e3'), 'opened = real open or real click; scanners and our team left out');
+const cc = H.campaignCounts('c9', { accounts: [], people: [], events: evts, drafts: ['e1', 'e2', 'e3', 'e4'].map(id => ({ id, campaign_id: 'c9', send_status: 'sent', to_email: id + '@x.com' })) });
+assert(cc.opens === 2, `Campaigns page counts opens from tracking (got ${cc.opens}, was always 0)`);
+assert(T.canTrack({}) && T.canTrack({ tracked: true }) && !T.canTrack({ tracked: false }) && T.canTrack({ tracked: false, mc_report: {} }), 'emails sent without the open image are not trackable');
+const M = await import(new URL('../src/server/mailChain.ts', import.meta.url).href);
+const chain = [{ id: 'm1', chain_step: 1, send_status: 'sent', sent_at: ago(10 * 86_400_000) }];
+const nx = M.nextChainAction(chain, [{ draft_id: 'm1', type: 'open', at: ago(1000), internal: true }], { max: 3, gap_days: 3 });
+assert(nx.branch === 'not_opened', `our own test open does not send the "opened" follow-up (got ${nx.branch})`);
+process.env.APP_URL = 'https://old-name.trycloudflare.com';
+T.__setPublicForTest('https://old-name.trycloudflare.com', false);
+assert(!(await T.isPublicBase('https://old-name.trycloudflare.com')), 'a dead Cloudflare quick tunnel in APP_URL is tested, not trusted');
 console.log('all tracking accuracy tests passed');
 process.exit(0);

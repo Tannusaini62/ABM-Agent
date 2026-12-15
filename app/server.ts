@@ -148,7 +148,7 @@ import { registerDriveOAuthRoutes, loadDriveConnection } from './src/server/driv
 import { findDeckForProduct } from './src/server/productDecks.js';
 import { registerOutlookRoutes } from './src/server/outlook.js';
 import { uniquePeople, findSamePerson } from './src/server/dedupe.js';
-import { countedEvents } from './src/server/emailTracking.js';
+import { canTrack, countedEvents, openedDraftIds } from './src/server/emailTracking.js';
 import { activityMiddleware, logActivity, listActivity } from './src/server/activityLog.js';
 import { registerEmailAiDesign } from './src/server/emailAiDesign.js';
 import { claudeConfigured, findCompaniesWithClaude, findManyCompanies, aiCompaniesConfigured, companyProvider } from './src/server/claudeCompanies.js';
@@ -10299,11 +10299,15 @@ app.get('/api/metrics/global', async (req: Request, res: Response) => {
     // Opened = a sent email whose open image loaded at least once (scanner/bot opens not counted). Each email counts once.
     // A real click also means the email was read. Scanner hits and our own team's test clicks are not counted.
     // Each person counts once, even if they got two emails.
-    const real = countedEvents(events);
-    const openedIds = new Set(real.filter(e => e.type === 'open' || e.type === 'click').map(e => e.draft_id));
+    // Same rule as the Email analytics page: open rate = people who opened ÷ people whose email reached the inbox
+    // and could be tracked (bounced emails, and emails sent while the app address was private, are left out).
+    const openedIds = openedDraftIds(events);
     const personOf = (d: any) => String(d.to_email || '').trim().toLowerCase() || d.id;
     const sentPeople = new Set(sent.map(personOf));
-    const opened = new Set(sent.filter(d => openedIds.has(d.id) || (d.mc_report?.unique_opens || 0) > 0).map(personOf)).size;
+    const bouncedIds = new Set(events.filter(e => e.type === 'bounce').map(e => String(e.draft_id)));
+    const reached = sent.filter(d => !d.bounced && !bouncedIds.has(String(d.id)) && !(d.mc_report?.bounced > 0));
+    const measurablePeople = new Set(reached.filter(canTrack).map(personOf));
+    const opened = new Set(reached.filter(d => openedIds.has(String(d.id)) || (d.mc_report?.unique_opens || 0) > 0).map(personOf)).size;
     // The same person in two campaigns (or saved twice) is counted once.
     const livePeople = uniquePeople(ppl.filter(p => p.status !== 'REJECTED'));
     // The same company in two campaigns is counted once (by website, else by name).
@@ -10317,7 +10321,8 @@ app.get('/api/metrics/global', async (req: Request, res: Response) => {
       companies: companies.size,
       industries: industries.size,
       opened_emails: opened,
-      open_rate: sentPeople.size ? Math.round((opened / sentPeople.size) * 1000) / 10 : 0,
+      open_rate: measurablePeople.size ? Math.round((Math.min(opened, measurablePeople.size) / measurablePeople.size) * 1000) / 10 : 0,
+      tracked_people: measurablePeople.size,
       people_emailed: sentPeople.size,
       qualified: accs.filter(a => a.selection_status === 'SELECTED' || /qualif/i.test(String(a.status || a.qualification_status || ''))).length,
       outreach_ready: drafts.filter(d => ['approved', 'edited', 'draft'].includes(d.status) && d.to_email).length,
@@ -12809,9 +12814,10 @@ async function writeLiEmail(personId: string, body: any, host: string): Promise<
   // Opened the last email: case study + deck detail from the Knowledge Base (Google Drive import or uploads).
   const mat = chainStep > 1 && branch === 'opened' && forced ? await chainMaterial(forced.product, c.company_industry || '') : null;
   const chainEvents = chainStep > 1 ? await dataStore.getCollection<any>('li_email_events').catch(() => [] as any[]) : [];
+  const chainOpened = openedDraftIds(chainEvents);
   const chainBrief = chainStep > 1 && forced ? followUpBrief({ step: chainStep, max: Number(opt.chain_max) || 3, gap_days: Number(opt.chain_gap_days) || 3, branch,
     first_name: greetingName(c.full_name), title: c.title, headline: c.headline, company: c.company, product: forced.product,
-    previous: chainPrev.map((d: any) => ({ step: stepOf(d), subject: d.subject, body: d.body, headline: d.headline, opened: chainEvents.some((e: any) => e.draft_id === d.id && !e.bot && (e.type === 'open' || e.type === 'click')) })),
+    previous: chainPrev.map((d: any) => ({ step: stepOf(d), subject: d.subject, body: d.body, headline: d.headline, opened: chainOpened.has(String(d.id)) })),
     points: one?.points || [], client: one?.client || null, clientProduct: one?.client ? clientProductLabel(one.client.product, productNames) : undefined, sector,
     deck_text: mat?.deck_text || null, case_study: mat?.case_study || null, has_deck_link: !!mat?.deck, style_note: camp?.email_style_note || null }) : '';
   const csNote = csMode === 'none' ? '\nDo NOT mention or recommend any case study.' : csMode === 'custom' && customCs.length ? `\nThe user will attach their own case study link(s); the link_sentence should point to "our case study".` : '';

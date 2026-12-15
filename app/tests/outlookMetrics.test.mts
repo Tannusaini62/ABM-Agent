@@ -91,6 +91,11 @@ assert(t.replies === 1 && r1.replied, 'reply is read from the inbox automaticall
 assert(t.open_rate === 100 && t.click_rate === 100 && t.reply_rate === 100, 'rates are worked out from delivered emails');
 const again = await fetch(`${base}/api/li-emails/metrics?campaign_id=camp1`).then(r => r.json());
 assert(again.totals.replies === 1 && db.li_email_events.filter(e => e.type === 'reply').length === 1, 'the same reply is not counted twice');
+// An email sent while the app address was private has no open image: it must not pull the open rate down.
+db.li_email_drafts.push({ id: 'd_untracked', campaign_id: 'camp1', to_email: 'z@org.com', to_name: 'Z', status: 'approved', send_status: 'sent', channel: 'outlook', tracked: false, sent_at: new Date().toISOString() });
+const mixed = (await fetch(`${base}/api/li-emails/metrics?campaign_id=camp1`).then(r => r.json())).totals;
+assert(mixed.sent === 2 && mixed.untracked === 1 && mixed.open_rate === 100 && mixed.click_rate === 100, `untracked emails are left out of open/click rates (sent ${mixed.sent}, open rate ${mixed.open_rate})`);
+db.li_email_drafts = db.li_email_drafts.filter((d: any) => d.id !== 'd_untracked');
 
 // ---- unsubscribe
 const u = hrefs.find(h => h.includes('/api/t/u/'))!;
