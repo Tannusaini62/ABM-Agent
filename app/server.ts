@@ -12290,24 +12290,38 @@ async function writeWithEmailKeys(prompt: string, models: string[]): Promise<{ t
 /** "Hi First," + short paragraphs (max 2 sentences each) + sign-off. Wording is kept as written. */
 const shortParagraphs = (body: string, fullName: string) => formatParagraphs(body, fullName);
 async function writeEmailJson(prompt: string, best = false): Promise<{ json: any; model: string }> {
-  if (process.env.ANTHROPIC_API_KEY) {
-    // Claude only when it is connected (no Gemini): one retry on a temporary error.
-    let last: any = null;
-    for (let attempt = 0; attempt < 2; attempt++) {
-      try { const c = await writeWithClaude(prompt); const m = c.text.match(/\{[\s\S]*\}/); return { json: safeJsonParse(m ? m[0] : c.text), model: c.model }; }
-      catch (e: any) { last = e; if (!/overloaded|529|503|timeout|rate/i.test(String(e?.message))) break; await sleep(1500); }
-    }
-    throw new Error(`Claude could not write this email: ${last?.message || 'no reply'}`);
+  // Order: the AI picked in Settings (AI_PROVIDER), else OpenAI, then Gemini. Claude only when it is picked in Settings
+  // (a stale ANTHROPIC_API_KEY in .env used to make every "Write an Email" fail with "Claude could not write this email").
+  const pick = chosenProvider();
+  const errors: string[] = [];
+  const parse = (text: string) => { const j = safeJsonParse(String(text || '').replace(/^```(?:json)?\s*|\s*```$/g, ''), null); return j && typeof j === 'object' && !Array.isArray(j) ? j : null; };
+  if (pick === 'claude') {
+    try { const c = await writeWithClaude(prompt); const j = parse(c.text); if (j) return { json: j, model: c.model }; errors.push('Claude: reply was not JSON'); }
+    catch (e: any) { errors.push(String(e?.message || e)); if (/401|invalid x-api-key|authentication/i.test(String(e?.message))) claudeKeyRejected = true; }
   }
-  // Gemini's stronger "Pro" model writes the emails (falls back to the other Gemini models if busy).
-  // Fast model by default (a few seconds per email); "best quality" uses the Pro model.
-  const model = best ? (process.env.EMAIL_GEMINI_MODEL || 'gemini-3.1-pro-preview') : (process.env.EMAIL_FAST_MODEL || 'gemini-3.5-flash');
-  if (emailClients.length) {
-    const w = await writeWithEmailKeys(prompt, Array.from(new Set([model, 'gemini-3.5-flash', 'gemini-2.5-flash'])));
-    if (w) return { json: safeJsonParse(w.text || '{}'), model: w.model };
-  }
-  const r = await callGemini({ model, contents: prompt, config: { responseMimeType: 'application/json', temperature: 0.7 } });
-  return { json: safeJsonParse(r.text || '{}'), model: (r as any).model || model };
+  const tryOpenAI = async () => {
+    if (!process.env.OPENAI_API_KEY) return null;
+    const model = process.env.OPENAI_EMAIL_MODEL || process.env.OPENAI_MODEL || 'gpt-4o';
+    try {
+      const r = await withTimeout(callOpenAI(prompt, 'You write short, specific B2B cold emails for mFilterIt. Reply with one JSON object only, no text around it.', undefined, model), 60000, 'OpenAI timed out after 60 seconds');
+      const j = parse(r.text); if (j) return { json: j, model: `OpenAI ${r.model}` }; errors.push('OpenAI: reply was not JSON');
+    } catch (e: any) { const m = `OpenAI: ${String(e?.message || e).replace(/\s+/g, ' ').slice(0, 200)}`; errors.push(m); noteAiError(m); }
+    return null;
+  };
+  const tryGemini = async () => {
+    // Fast model by default (a few seconds per email); "best quality" uses the Pro model.
+    const model = best ? (process.env.EMAIL_GEMINI_MODEL || 'gemini-3.1-pro-preview') : (process.env.EMAIL_FAST_MODEL || 'gemini-3.5-flash');
+    if (emailClients.length) { const w = await writeWithEmailKeys(prompt, Array.from(new Set([model, 'gemini-3.5-flash', 'gemini-2.5-flash']))); const j = w && parse(w.text); if (w && j) return { json: j, model: w.model }; }
+    if (!aiClient) return null;
+    // noClaude: straight to Gemini (OpenAI was already tried above).
+    const r: any = await callGemini({ model, noClaude: true, contents: prompt, config: { responseMimeType: 'application/json', temperature: 0.7 } });
+    if (r?.fallback || !r?.text) { errors.push(`Gemini: ${r?.errors || 'no reply'}`); return null; }
+    const j = parse(r.text); if (j) return { json: j, model: r.model || model }; errors.push('Gemini: reply was not JSON'); return null;
+  };
+  const order = pick === 'gemini' ? [tryGemini, tryOpenAI] : [tryOpenAI, tryGemini];
+  for (const f of order) { const out = await f(); if (out) return out; }
+  if (!process.env.OPENAI_API_KEY && !aiClient && !emailClients.length) throw Object.assign(new Error('No AI is connected for writing emails. Add an OpenAI or Gemini key in Settings → Integrations → All tools.'), { code: 503 });
+  throw Object.assign(new Error(`The AI could not write this email: ${Array.from(new Set(errors)).join(' | ').slice(0, 400) || 'no reply'}`), { code: 502 });
 }
 
 /** Quality check for a written email. Returns the problems found (empty = good). */
@@ -12391,7 +12405,7 @@ app.get('/api/li-emails/:personId/links', async (req: Request, res: Response) =>
   const design = await getEmailDesign();
   const base = `https://${String(req.headers['x-forwarded-host'] || req.headers.host || '')}`;
   const banner = d.show_banner === false ? null : d.banner_image_id ? `${base}/api/email-assets/${d.banner_image_id}/raw` : design.banner_data && design.show_banner !== false ? `${base}/api/email-assets/banner?v=${design.banner_version || 1}` : null;
-  res.json({ links: linkReport(d.html, d.short, d.utm), banner, banner_source: d.banner_image_id ? 'campaign image (Image Library)' : banner ? 'Email Designer banner' : null, short_failed: !!d.short_failed });
+  res.json({ links: linkReport(d.html, d.short, d.utm, ownHosts(design)), banner, banner_source: d.banner_image_id ? 'campaign image (Image Library)' : banner ? 'Email Designer banner' : null, short_failed: !!d.short_failed });
 });
 app.put('/api/li-emails/:personId', async (req: Request, res: Response) => {
   const all = await dataStore.getCollection<any>(LI_DRAFTS); const i = all.findIndex(x => x.id === req.params.personId);
@@ -12412,9 +12426,15 @@ app.put('/api/li-emails/:personId', async (req: Request, res: Response) => {
 // ---- Short tracked links (from Campaign Forge): /s/<code> → destination with UTM tags; counts clicks ----
 const SHORT_LINKS = 'short_links';
 const B62 = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-function withUtm(url: string, campaign: string, content: string, term = '') {
+/** Your own sites (UTM tags go only on these): mfilterit.com, the main website in Email Designer, and the hosts of the button and banner links you entered. */
+function ownHosts(design: any = {}): string[] {
+  const h = (u: any) => { try { return new URL(String(u)).hostname.toLowerCase().replace(/^www\./, ''); } catch { return ''; } };
+  return Array.from(new Set(['mfilterit.com', h(design.website_url), h(design.cta_url), h(design.banner_link)].filter(x => x && !/tinyurl\.com$|google\.com$/.test(x))));
+}
+const isOwnHost = (hostname: string, hosts: string[]) => { const x = hostname.toLowerCase(); return hosts.some(h => x === h || x.endsWith('.' + h)); };
+function withUtm(url: string, campaign: string, content: string, term = '', hosts: string[] = ['mfilterit.com']) {
   try { const u = new URL(url); if (!['http:', 'https:'].includes(u.protocol)) return url;
-    if (/mfilterit\.com$/i.test(u.hostname)) { // UTM only on our own site
+    if (isOwnHost(u.hostname, hosts)) { // UTM only on your own website
       u.searchParams.set('utm_source', 'abm_email'); u.searchParams.set('utm_medium', 'email');
       u.searchParams.set('utm_campaign', String(campaign || 'abm').toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 60));
       u.searchParams.set('utm_content', String(content || 'link').toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 40));
@@ -12443,7 +12463,7 @@ async function tinyUrl(long: string): Promise<string | null> {
   } catch { return null; }
 }
 async function shortenDraftLinks(d: any, host: string, design: any) {
-  // Links in emails: by default the real mfilterit.com page with UTM tags (no app address).
+  // Links in emails: by default the real page on your website with UTM tags (no app address).
   // With a short-link domain on mfilterit (e.g. go.mfilterit.com → this app) they become go.mfilterit.com/s/<code>.
   const shortDomain = String(design.short_domain || '').trim().replace(/^https?:\/\//, '').replace(/\/+$/, '');
   const base = shortDomain ? `https://${shortDomain}` : '';
@@ -12451,14 +12471,17 @@ async function shortenDraftLinks(d: any, host: string, design: any) {
   const items: [string, string, string][] = (d.links || []).map((l: any) => [l.url, l.type || 'link', l.title || '']);
   const cta = d.opt_links === 'two' ? '' : d.cta_url || design.cta_url; if (cta) items.push([cta, 'button', d.cta_text || design.cta_text || 'button']);
   if (design.banner_link && d.opt_links !== 'two' && d.opt_links !== 'one') items.push([design.banner_link, 'banner', 'banner']);
+  if (d.opt_links !== 'two' && d.opt_links !== 'one') items.push([mainWebsite(design), 'logo', 'website']);   // logo + footer link
+  const hosts = ownHosts(design);
   d.short = {}; d.utm = {}; d.short_failed = false;
   for (const [url, type, title] of items) {
     if (!/^https?:\/\//i.test(url || '')) continue;
-    const tagged = withUtm(url, camp, type, d.role_group || ''); d.utm[url] = tagged;   // utm_term = the person's role (ceo, marketing, ...)
+    const tagged = withUtm(url, camp, type, d.role_group || '', hosts); d.utm[url] = tagged;   // utm_term = the person's role (ceo, marketing, ...)
     const code = await shortLinkFor(tagged, { draft_id: d.id, person_id: d.person_id || d.id, campaign_id: d.campaign_id || null, to_name: d.to_name, company: d.company, link_type: type, title, original_url: url });
-    // A draft written with "two links" always uses TinyURL; otherwise the email design setting decides.
+    // The link in the email is your own website page with UTM tags (never this tool's address), unless Email Designer
+    // asks for a TinyURL short link or a short-link domain of your own (e.g. go.yoursite.com/s/<code>).
     const tiny = async () => { const t = await tinyUrl(tagged); if (!t) d.short_failed = true; return t || tagged; };
-    if (code) d.short[url] = d.link_mode === 'tinyurl' ? await tiny() : base ? `${base}/s/${code}` : design.link_mode === 'tinyurl' ? await tiny() : tagged;
+    d.short[url] = code && base ? `${base}/s/${code}` : design.link_mode === 'tinyurl' ? await tiny() : tagged;
   }
 }
 app.get('/s/:code', async (req: Request, res: Response) => {
@@ -12480,16 +12503,19 @@ app.get('/api/short-links/stats', async (req: Request, res: Response) => {
 
 // ---- Email design: logo (automatic), optional banner, button (CTA), footer ----
 const EMAIL_DESIGN = 'email_design';
+/** The main website entered in Email Designer (logo and footer link, and where UTM links point). */
+const mainWebsite = (design: any = {}) => /^https?:\/\/\S+$/i.test(String(design.website_url || '')) ? String(design.website_url) : 'https://www.mfilterit.com';
 async function getEmailDesign(): Promise<any> {
   const d = (await dataStore.getCollection<any>(EMAIL_DESIGN)).find(x => x.id === 'default') || {};
-  return { show_banner: true, banner_link: 'https://www.mfilterit.com', cta_text: 'Book a 20-minute demo', cta_url: 'https://www.mfilterit.com/contact-us',
+  return { show_banner: true, website_url: 'https://www.mfilterit.com', click_tracking: false, banner_link: 'https://www.mfilterit.com', cta_text: 'Book a 20-minute demo', cta_url: 'https://www.mfilterit.com/contact-us',
     footer_note: "You're getting this email because your work is close to what mFilterIt does.", ...d };
 }
 app.get('/api/email-design', async (_req: Request, res: Response) => { const d = await getEmailDesign(); const { banner_data, ...rest } = d; res.json({ ...rest, has_banner: !!banner_data }); });
 app.put('/api/email-design', async (req: Request, res: Response) => {
   const b = req.body || {}; const cur = await getEmailDesign(); const next: any = { ...cur, id: 'default' };
   const okUrl = (u: any) => !u || /^https?:\/\/\S+$/i.test(String(u));
-  for (const k of ['banner_link', 'cta_url']) if (b[k] !== undefined) { if (!okUrl(b[k])) return res.status(400).json({ error: true, message: `${k} must be a full https:// link` }); next[k] = String(b[k] || ''); }
+  if (b.click_tracking !== undefined) next.click_tracking = !!b.click_tracking;
+  for (const k of ['website_url', 'banner_link', 'cta_url']) if (b[k] !== undefined) { if (!okUrl(b[k])) return res.status(400).json({ error: true, message: `${k} must be a full https:// link` }); next[k] = String(b[k] || ''); }
   if (b.short_domain !== undefined) {
     const dom = String(b.short_domain || '').trim().replace(/^https?:\/\//, '').replace(/\/+$/, '');
     if (dom && !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(dom)) return res.status(400).json({ error: true, message: 'Enter a domain like go.mfilterit.com' });
@@ -12531,7 +12557,7 @@ app.get('/api/email-assets/banner', async (_req: Request, res: Response) => {
   const d = await getEmailDesign(); if (!d.banner_data) return res.status(404).end();
   res.setHeader('Content-Type', d.banner_mime || 'image/png'); res.setHeader('Cache-Control', 'public, max-age=86400'); res.end(Buffer.from(d.banner_data, 'base64'));
 });
-const EMAIL_TPL_VERSION = 12;
+const EMAIL_TPL_VERSION = 13;   // 13: links are your website + UTM (no forced TinyURL, no app address)
 // Public: the 600 × 200 banner of one email, drawn from its headline and product (mail apps and previews load it).
 const bannerCache = new Map<string, Buffer>();
 app.get('/api/email-banner/:id.png', async (req: Request, res: Response) => {
@@ -12623,6 +12649,7 @@ function liEmailHtml(d: any, host: string, design: any = {}) {
   const paras = blocks.map(P).join(''); const sign = signBlock ? P(signBlock) : '';
   const label: any = { case_study: 'Case study', blog: 'Blog', report: 'Report', solution: 'Solution', product: 'Product', deck: 'Presentation', page: 'Read more', custom: 'Link' };
   const S = (u: string) => (d.short && d.short[u]) || u;
+  const siteLabel = (() => { try { return new URL(mainWebsite(design)).hostname.replace(/^www\./, ''); } catch { return 'mfilterit.com'; } })();
   const links: any[] = (d.links || []).filter((l: any) => /^https?:\/\//i.test(l?.url || '')).map((l: any) => ({ ...l, url: S(l.url) }));
   const deck = links.find(l => l.type === 'deck');
   const twoOnly = d.opt_links === 'two'; // only the blog + solution links: no button, no banner link
@@ -12641,7 +12668,7 @@ ${ctaUrl ? `<p style="margin:0 0 18px 0;"><a href="${ctaUrl}" style="display:inl
 ${sign}
 <table role="presentation" cellpadding="0" cellspacing="0" style="border-top:1px solid #eee;padding-top:12px;margin-top:8px;"><tr><td style="padding-top:12px;">
 ${design.sender_name ? `<div style="font-weight:bold;">${esc(design.sender_name)}</div>` : ''}${design.sender_title ? `<div style="color:#666;font-size:13px;">${esc(design.sender_title)}</div>` : ''}
-${minimal ? '' : '<a href="https://www.mfilterit.com">'}<img src="${logo}" alt="mFilterIt" width="120" style="display:block;border:0;height:auto;margin-top:8px;">${minimal ? '' : '</a>'}</td></tr></table>
+${minimal ? '' : `<a href="${S(mainWebsite(design))}">`}<img src="${logo}" alt="mFilterIt" width="120" style="display:block;border:0;height:auto;margin-top:8px;">${minimal ? '' : '</a>'}</td></tr></table>
 </div></body></html>`;
   }
   const btn = (t: string, u: string, solid = true) => `<a href="${u}" style="display:inline-block;padding:12px 22px;border-radius:8px;font-weight:bold;font-size:14px;text-decoration:none;${solid ? 'background:#530093;color:#ffffff;' : 'border:2px solid #530093;color:#530093;background:#ffffff;'}">${esc(t)}</a>`;
@@ -12675,11 +12702,11 @@ ${minimal ? '' : '<a href="https://www.mfilterit.com">'}<img src="${logo}" alt="
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#EEF0F8;"><tr><td align="center" style="padding:28px 10px;">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:14px;overflow:hidden;font-family:${F};color:#3D3850;font-size:15px;line-height:1.7;">
 <tr><td style="height:5px;background:#530093;background-image:linear-gradient(90deg,#530093,#9B4DCA);font-size:0;line-height:0;">&nbsp;</td></tr>
-<tr><td align="center" style="padding:26px 28px 4px 28px;">${minimal ? '' : `<a href="${S('https://www.mfilterit.com')}">`}<img src="${logo}" alt="mFilterIt" width="130" style="display:block;border:0;height:auto;">${minimal ? '' : '</a>'}</td></tr>
+<tr><td align="center" style="padding:26px 28px 4px 28px;">${minimal ? '' : `<a href="${S(mainWebsite(design))}">`}<img src="${logo}" alt="mFilterIt" width="130" style="display:block;border:0;height:auto;">${minimal ? '' : '</a>'}</td></tr>
 ${d.headline ? `<tr><td align="center" class="px h1" style="padding:14px 40px 2px 40px;font-family:${F};font-size:24px;line-height:1.3;font-weight:800;color:#111111;text-transform:uppercase;letter-spacing:.3px;">${esc(d.headline)}</td></tr>
 <tr><td align="center" style="padding:10px 0 0 0;"><div style="width:48px;height:3px;border-radius:2px;background:#530093;font-size:0;line-height:0;">&nbsp;</div></td></tr>` : ''}
 <tr><td class="px" style="padding:22px 40px 0 40px;font-family:${F};">${greeting}${firstPara}</td></tr>
-${banner ? `<tr><td class="px" style="padding:4px 40px 18px 40px;">${minimal ? '' : `<a href="${S(design.banner_link || 'https://www.mfilterit.com')}">`}<img src="${banner}" alt="${esc(d.headline || 'mFilterIt')}" width="520" style="display:block;width:100%;max-width:600px;height:auto;border:0;border-radius:10px;">${minimal ? '' : '</a>'}</td></tr>` : ''}
+${banner ? `<tr><td class="px" style="padding:4px 40px 18px 40px;">${minimal ? '' : `<a href="${S(design.banner_link || mainWebsite(design))}">`}<img src="${banner}" alt="${esc(d.headline || 'mFilterIt')}" width="520" style="display:block;width:100%;max-width:600px;height:auto;border:0;border-radius:10px;">${minimal ? '' : '</a>'}</td></tr>` : ''}
 <tr><td class="px" style="padding:0 40px;font-family:${F};">${restParas}
 ${bullets ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:2px 0 12px 0;">${bullets}</table>` : ''}
 ${inline ? `<p style="margin:0 0 16px 0;">${inline}</p>` : ''}${askLast ? P(askLast) : ''}
@@ -12691,7 +12718,7 @@ ${'' /* sign-off "Team mFilterIt" is not shown (kept in the text for the rule ch
 </table>
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;"><tr><td align="center" style="padding:18px 20px 6px 20px;font-family:${F};font-size:12px;color:#5E5870;line-height:1.7;">
 <b style="color:#1C1726;">mFilterIt</b>${design.company_address ? ` &middot; ${esc(design.company_address)}` : ''}<br>
-${minimal ? '<span style="color:#530093;font-weight:600;">mfilterit.com</span>' : `<a href="${S('https://www.mfilterit.com')}" style="color:#530093;text-decoration:none;font-weight:600;">mfilterit.com</a>`} &nbsp;&middot;&nbsp; <a href="{{UNSUB}}" style="color:#530093;text-decoration:none;font-weight:600;">Unsubscribe</a>
+${minimal ? `<span style="color:#530093;font-weight:600;">${esc(siteLabel)}</span>` : `<a href="${S(mainWebsite(design))}" style="color:#530093;text-decoration:none;font-weight:600;">${esc(siteLabel)}</a>`} &nbsp;&middot;&nbsp; <a href="{{UNSUB}}" style="color:#530093;text-decoration:none;font-weight:600;">Unsubscribe</a>
 </td></tr></table>
 </td></tr></table></body></html>`;
 
@@ -12865,9 +12892,10 @@ Return JSON: {"solution":"S#","subject":"","headline":"","body":"","bullets":[{"
     // Second Gemini call only for real problems (saves credits); small style issues are fixed in code.
     const serious = problems.filter(p => !/dash|AI-sounding|not just/i.test(p));
     if (serious.length || !j?.body) {
-      const retry = await writeEmailJson(`${prompt}\n\nYOUR PREVIOUS ATTEMPT HAD THESE PROBLEMS — fix all of them:\n- ${problems.join('\n- ')}\nPrevious attempt: ${JSON.stringify({ subject: j?.subject, body: j?.body })}`, best);
-      const p2 = emailProblems(retry.json, c, checkFor(retry.json));
-      if (p2.length <= problems.length) { j = retry.json; writtenBy = retry.model; problems = p2; }
+      // A failed rewrite keeps the first attempt (it is still a usable email, its problems are listed).
+      const retry = await writeEmailJson(`${prompt}\n\nYOUR PREVIOUS ATTEMPT HAD THESE PROBLEMS — fix all of them:\n- ${problems.join('\n- ')}\nPrevious attempt: ${JSON.stringify({ subject: j?.subject, body: j?.body })}`, best).catch(e => { if (!j?.body) throw e; return null; });
+      const p2 = retry ? emailProblems(retry.json, c, checkFor(retry.json)) : null;
+      if (retry && p2 && (p2.length <= problems.length || !j?.body)) { j = retry.json; writtenBy = retry.model; problems = p2; }
     }
     if (!j?.subject || !j?.body) throw new Error('The AI did not return an email. Please try again.');
     let solIdx = Number(String(j.solution || '').replace(/\D/g, '')) - 1;
@@ -12909,7 +12937,7 @@ Return JSON: {"solution":"S#","subject":"","headline":"","body":"","bullets":[{"
       bullets: (Array.isArray(j.bullets) ? j.bullets : []).filter((b: any) => b?.lead && b?.text).slice(0, 3).map((b: any) => ({ lead: String(b.lead).slice(0, 40), text: String(b.text).replace(/\s*[—–]\s*/g, ', ').slice(0, 160) })),
       link_sentence: /\[[^\]]{3,80}\]/.test(String(j.link_sentence || '')) ? String(j.link_sentence).replace(/\s*[—–]\s*/g, ', ').slice(0, 220) : oneLink && sol ? `Here is [how ${sol.product} works].` : null,
       tpl: EMAIL_TPL_VERSION,
-      opt_product: picked.join(','), opt_case_study: csMode, opt_links: linkMode, ...(twoLinks || oneLink ? { link_mode: 'tinyurl' } : {}),
+      opt_product: picked.join(','), opt_case_study: csMode, opt_links: linkMode,
       // The button: the campaign's own button (changed in the campaign or by an AI ABM Manager prompt), else the Email Designer default.
       ...(camp?.email_cta_text ? { cta_text: String(camp.email_cta_text) } : {}), ...(camp?.email_cta_url ? { cta_url: String(camp.email_cta_url) } : {}),
       sector, data_points_used: (sol ? perSol.get(OFFICIAL_MFILTERIT_URLS.indexOf(sol)) : null)?.points.map((x: any) => x.text) || [],

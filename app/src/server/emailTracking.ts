@@ -108,12 +108,12 @@ export async function isPublicBase(base: string): Promise<boolean> {
 
 /** Links in the email that would open the app (e.g. /s/<code> short links on a private address):
  *  send them straight to their destination instead. Anything else on the app's host goes to mfilterit.com. */
-export function stripAppLinks(html: string, base: string, shortTargets: Record<string, string> = {}): string {
+export function stripAppLinks(html: string, base: string, shortTargets: Record<string, string> = {}, website = 'https://www.mfilterit.com'): string {
   let host = ''; try { host = new URL(base).host; } catch { return html; }
   if (!host) return html;
   const esc = host.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return html.replace(new RegExp(`href="https?://${esc}(/[^"]*)?"`, 'gi'), (_m, p = '') => {
     const code = String(p).match(/^\/s\/([A-Za-z0-9]+)/)?.[1];
-    return `href="${(code && shortTargets[code]) || 'https://www.mfilterit.com'}"`;
+    return `href="${(code && shortTargets[code]) || website}"`;
   });
 }

@@ -152,17 +152,18 @@ const PIXEL = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBR
  *  Only when the app's address is public (`trackable`). Otherwise nothing in the email points at the app:
  *  links go straight to the mFilterIt page (TinyURL + UTM), no open image, and unsubscribe is a mailto: to the sender
  *  (the inbox check records it). A Codespaces address is public only after its port is made Public. */
-export function trackedHtml(html: string, draftId: string, base: string, o: { trackable?: boolean; unsubscribeTo?: string | null; shortTargets?: Record<string, string> } = {}): string {
+export function trackedHtml(html: string, draftId: string, base: string, o: { trackable?: boolean; unsubscribeTo?: string | null; shortTargets?: Record<string, string>; wrapClicks?: boolean; website?: string } = {}): string {
   const t = tok(draftId);
   const trackable = o.trackable ?? !privateBase(base);
   if (!trackable) {
-    const clean = stripAppLinks(html, base, o.shortTargets);
+    const clean = stripAppLinks(html, base, o.shortTargets, o.website);
     const unsubUrl = o.unsubscribeTo ? `mailto:${o.unsubscribeTo}?subject=${encodeURIComponent('Unsubscribe')}&amp;body=${encodeURIComponent('Please stop emailing me.')}` : '';
     const withUnsub = unsubUrl ? clean.split('{{UNSUB}}').join(unsubUrl) : clean.replace(/<a href="\{\{UNSUB\}\}"[^>]*>([^<]*)<\/a>/g, '$1').split('{{UNSUB}}').join('#');
     const extra = unsubUrl && !clean.includes('{{UNSUB}}') ? `<p style="font-size:11px;color:#999;text-align:center;margin-top:14px;">Not relevant for you? <a href="${unsubUrl}" style="color:#999;">Unsubscribe</a></p>` : '';
     return withUnsub + extra;
   }
-  const withClicks = html.replace(/href="(https?:\/\/[^"]+)"/g, (_m, u) => `href="${base}/api/t/c/${t}?u=${encodeURIComponent(u)}"`);
+  // Links stay your own website (with UTM tags) unless click counting through the app is switched on in Email Designer.
+  const withClicks = o.wrapClicks === false ? stripAppLinks(html, base, o.shortTargets, o.website) : html.replace(/href="(https?:\/\/[^"]+)"/g, (_m, u) => `href="${base}/api/t/c/${t}?u=${encodeURIComponent(u)}"`);
   const unsubUrl = `${base}/api/t/u/${t}`;
   const unsub = withClicks.includes('{{UNSUB}}') ? '' : `<p style="font-size:11px;color:#999;text-align:center;margin-top:14px;">Not relevant for you? <a href="${unsubUrl}" style="color:#999;">Unsubscribe</a></p>`;
   return `${withClicks.split('{{UNSUB}}').join(unsubUrl)}${unsub}<img src="${base}/api/t/o/${t}.gif" width="1" height="1" alt="" style="display:block;border:0;width:1px;height:1px;">`;
@@ -335,6 +336,9 @@ export function registerOutlookRoutes(app: Express, store: Store, opts: { before
       let sender: string | null = null; try { sender = (await conn().get()).data()?.email || null; } catch {}
       const shortRows = await store.getCollection<any>('short_links').catch(() => [] as any[]);
       const shortTargets: Record<string, string> = Object.fromEntries(shortRows.filter(r => r?.id && r?.url).map(r => [r.id, r.url]));
+      // Email Designer: main website, and whether links go through this app to count clicks (off = links show your website).
+      const design: any = (await store.getCollection<any>('email_design').catch(() => [] as any[])).find(x => x.id === 'default') || {};
+      const wrapClicks = design.click_tracking === true; const website = /^https?:\/\/\S+$/i.test(String(design.website_url || '')) ? String(design.website_url) : undefined;
       for (const d of queue) {
         if (results.length >= 10 || Date.now() - started > 45_000) break;
         let why = '';
@@ -347,7 +351,7 @@ export function registerOutlookRoutes(app: Express, store: Store, opts: { before
           const inl = await inlineImages(d.html, r => loadImage(r, d)).catch(() => ({ html: d.html, images: [] as any[] }));
           // sendMail needs only the Mail.Send permission (creating a draft first would need Mail.ReadWrite).
           const sentAt = new Date().toISOString();
-          await graph('/me/sendMail', { method: 'POST', body: JSON.stringify({ saveToSentItems: true, message: { subject: d.subject, body: { contentType: 'HTML', content: trackedHtml(inl.html, d.id, base, { trackable, unsubscribeTo: sender, shortTargets }) }, toRecipients: [{ emailAddress: { address: d.to_email, name: d.to_name } }],
+          await graph('/me/sendMail', { method: 'POST', body: JSON.stringify({ saveToSentItems: true, message: { subject: d.subject, body: { contentType: 'HTML', content: trackedHtml(inl.html, d.id, base, { trackable, unsubscribeTo: sender, shortTargets, wrapClicks, website }) }, toRecipients: [{ emailAddress: { address: d.to_email, name: d.to_name } }],
             singleValueExtendedProperties: [{ id: DRAFT_PROP, value: d.id }], ...(inl.images.length ? { attachments: graphAttachments(inl.images) } : {}) } }) });
           // The conversation id (for replies) is read from Sent Items later, see linkSentItems.
           await patchDraft(d.id, { send_status: 'sent', channel: 'outlook', sent_at: sentAt, conversation_id: null, internet_message_id: null, send_error: null, tracked: trackable, sent_from: sender });

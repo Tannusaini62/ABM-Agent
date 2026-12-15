@@ -84,7 +84,7 @@ const rows = F.linkReport(html, short, tagged);
 assert(rows.length === 3, 'unsubscribe link left out');
 assert(rows[0].ok && rows[0].short && rows[0].utm.utm_term === 'security' && rows[0].final_url.includes('/mule?'), 'short solution link traced to its UTM page');
 assert(rows[1].kind === 'button' && !rows[1].ok && /utm_content/.test(rows[1].problem), 'button missing utm_content is flagged');
-assert(rows[2].ok && /not an mfilterit/.test(rows[2].problem), 'outside link noted, not failed');
+assert(rows[2].ok && /not a page on your website/.test(rows[2].problem), 'outside link noted, not failed');
 // ICP titles for a campaign (strict order) and product names written differently.
 assert(C.sameProduct('Mule Account Detection Solution', 'Mule account detection & transaction laundering'), 'product names written differently still match');
 assert(!C.sameProduct('Web Traffic Validation', 'Mobile Ad Fraud Detection & Prevention'), 'different products do not match');
