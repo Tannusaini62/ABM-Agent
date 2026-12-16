@@ -107,7 +107,12 @@ const known = new Map<string, string>();        // collection -> table (created 
 const creating = new Map<string, Promise<string>>();
 
 function connOptions(): any {
-  const ssl = /^(1|true|yes|required)$/i.test(env('MYSQL_SSL', 'DB_SSL')) ? { rejectUnauthorized: true, minVersion: 'TLSv1.2' } : undefined; // TiDB Cloud needs TLS 1.2+
+  // TLS: MYSQL_SSL=true turns it on, MYSQL_SSL=false turns it off. Unset, it is on for hosted databases that require it
+  // (TiDB Cloud, Aiven, PlanetScale, Azure, DigitalOcean), so a Vercel deploy works with only the connection URL.
+  const sslSetting = env('MYSQL_SSL', 'DB_SSL');
+  const needsTls = /tidbcloud\.com$|aivencloud\.com$|psdb\.cloud$|mysql\.database\.azure\.com$|ondigitalocean\.com$/i.test(mysqlInfo().host || '');
+  const sslOn = sslSetting ? /^(1|true|yes|required)$/i.test(sslSetting) : needsTls;
+  const ssl = sslOn ? { rejectUnauthorized: true, minVersion: 'TLSv1.2' } : undefined; // TiDB Cloud needs TLS 1.2+
   // MySQL 8's default login (caching_sha2_password) needs the server's RSA key when TLS is off.
   // Fetching it is safe on this machine (127.0.0.1 / localhost); for remote servers use MYSQL_SSL=true
   // or set MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL=true on purpose.
