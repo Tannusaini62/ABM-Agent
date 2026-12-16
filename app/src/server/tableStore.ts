@@ -29,7 +29,9 @@ let conn: any = null;
 export const __setDbForTest = (x: any) => { conn = x; };
 export function db(): any {
   if (conn) return conn;
-  if (!mysqlConfigured()) throw new Error('The database is not connected. Add the MySQL settings (MYSQL_URL, or MYSQL_HOST, MYSQL_USER, MYSQL_PASSWORD and MYSQL_DATABASE).');
+  if (!mysqlConfigured()) throw new Error(process.env.VERCEL
+    ? 'The database is not connected. In Vercel → Settings → Environment Variables add MYSQL_URL (a cloud MySQL such as TiDB Cloud, mysql://user:password@host:4000/abm_agent) and SESSION_SECRET, then redeploy. The MySQL inside your Codespace cannot be reached from Vercel.'
+    : 'The database is not connected. Add the MySQL settings (MYSQL_URL, or MYSQL_HOST, MYSQL_USER, MYSQL_PASSWORD and MYSQL_DATABASE).');
   conn = mysqlClient();
   return conn;
 }

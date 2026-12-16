@@ -12324,7 +12324,7 @@ app.get('/api/li-emails/clicked-prospects', async (req: Request, res: Response) 
   const cid = String(req.query.campaign_id || '');
   const drafts = (await dataStore.getCollection<any>(LI_DRAFTS)).filter(d => (!cid || d.campaign_id === cid) && (d.send_status === 'sent' || d.status === 'sent' || d.sent_at));
   const shorts = await dataStore.getCollection<any>(SHORT_LINKS);
-  const byShort = new Map<string, any>(); for (const r of shorts) byShort.set(`https://mfilterit-abm-agent.vercel.app/s/${r.id}`, r);
+  const byShort = new Map<string, any>(); for (const r of shorts) byShort.set(`https://ai-abm-agent.vercel.app/s/${r.id}`, r);
   // Clicks on emails sent through Outlook (our own click tracking).
   const outlookClicks = new Map<string, any[]>(); for (const e of countedEvents(await dataStore.getCollection<any>('li_email_events'))) if (e.type === 'click' && e.url) { const l = outlookClicks.get(e.draft_id) || []; l.push(e); outlookClicks.set(e.draft_id, l); }
   const out: any[] = [];
@@ -12601,7 +12601,7 @@ function ctaFromAsk(body: string): string {
 }
 function liEmailHtml(d: any, host: string, design: any = {}) {
   const esc = (x: string) => String(x || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const base = host ? `https://${host}` : 'https://mfilterit-abm-agent.vercel.app';
+  const base = host ? `https://${host}` : 'https://ai-abm-agent.vercel.app';
   // Logo and banner: the campaign's own images from the image library when chosen, otherwise the defaults.
   const logo = d.logo_image_id ? `${base}/api/email-assets/${d.logo_image_id}/raw` : `${base}/brand/mfilterit-logo.png`;
   // Banner (in the middle of the email, after the first paragraph): the campaign's own image, else the automatic
